@@ -1,0 +1,90 @@
+# Reusable CI for npm projects (sites, Workers, libraries).
+#
+# Caller (public repo):
+#   jobs:
+#     ci:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<sha> # v1
+#
+# Caller (private repo on the self-hosted VPS runner):
+#     ci:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<sha> # v1
+#       with:
+#         runs-on: '["self-hosted", "linux", "vps"]'
+#
+# Each entry in `scripts` runs as `npm run --if-present <name>`, so a
+# repository opts in by defining the script in its package.json.
+
+name: node-ci
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner as JSON: "\"ubuntu-latest\"" (default) or "[\"self-hosted\",\"linux\",\"vps\"]".'
+        type: string
+        default: '"ubuntu-latest"'
+      node-version:
+        description: Node.js version for actions/setup-node.
+        type: string
+        default: "22"
+      working-directory:
+        description: Directory that holds package.json and package-lock.json.
+        type: string
+        default: "."
+      scripts:
+        description: Space-separated npm scripts, run in order with --if-present.
+        type: string
+        default: "lint typecheck test build"
+      audit-level:
+        description: npm audit level for production dependencies (low, moderate, high, critical). Empty disables the audit.
+        type: string
+        default: "high"
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 20
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: install · ${{ inputs.scripts }}
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install (npm ci)
+        run: npm ci --no-audit --no-fund
+
+      - name: Run scripts
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          set -euo pipefail
+          for name in $SCRIPTS; do
+            echo "::group::npm run $name"
+            npm run --if-present "$name"
+            echo "::endgroup::"
+          done
+
+      - name: Audit production dependencies
+        if: inputs.audit-level != ''
+        env:
+          AUDIT_LEVEL: ${{ inputs.audit-level }}
+        run: npm audit --omit=dev --audit-level="$AUDIT_LEVEL"

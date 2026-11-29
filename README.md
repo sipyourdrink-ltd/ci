@@ -1,0 +1,59 @@
+# ci
+
+Shared GitHub Actions workflows for `sipyourdrink-ltd` repositories. A repository imports a workflow with `uses:` and keeps only a short caller file, so a fix lands here once instead of in every copy.
+
+| Workflow | What it runs |
+|---|---|
+| [`node-ci.yml`](.github/workflows/node-ci.yml) | `npm ci`, then each of `lint typecheck test build` that the repository defines (`npm run --if-present`), then `npm audit --omit=dev` |
+| [`links.yml`](.github/workflows/links.yml) | [lychee](https://github.com/lycheeverse/lychee) link check for Markdown/HTML, optionally offline |
+| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows |
+
+## Use
+
+```yaml
+# .github/workflows/ci.yml in the calling repository
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  node:
+    uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<commit-sha> # v1
+  links:
+    uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<commit-sha> # v1
+    with:
+      paths: "README.md"
+```
+
+Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecosystem: github-actions`) keeps the pin current.
+
+### Inputs of `node-ci.yml`
+
+| Input | Default | Meaning |
+|---|---|---|
+| `runs-on` | `"ubuntu-latest"` | Runner as JSON. Private repositories: `'["self-hosted","linux","vps"]'` |
+| `node-version` | `22` | Node.js version |
+| `working-directory` | `.` | Directory with `package.json` and `package-lock.json` |
+| `scripts` | `lint typecheck test build` | npm scripts run in order; missing ones are skipped |
+| `audit-level` | `high` | `npm audit --omit=dev` threshold; empty disables it |
+| `timeout-minutes` | `20` | Job timeout |
+
+## Runners
+
+- **Public repositories** run on GitHub-hosted runners (`ubuntu-latest`).
+- **Private repositories** run on a self-hosted runner on our own VPS, in a runner group that only private repositories may use. See [docs/vps-runner.md](docs/vps-runner.md).
+- A public repository never runs on the self-hosted runner, because anyone can open a pull request against it, and a public repository never builds private code, because its logs and artifacts are public.
+
+## Security defaults
+
+Every workflow sets `permissions: contents: read`, checks out with `persist-credentials: false`, pins third-party actions to commit SHAs and passes inputs through environment variables rather than `${{ }}` inside `run:`. `self-check.yml` enforces this with zizmor.
+
+## License
+
+Apache-2.0
