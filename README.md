@@ -44,6 +44,15 @@ Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecos
 | `audit-level` | `high` | `npm audit --omit=dev` threshold; empty disables it |
 | `timeout-minutes` | `20` | Job timeout |
 
+### Inputs of `links.yml`
+
+| Input | Default | Meaning |
+|---|---|---|
+| `runs-on` | `"ubuntu-latest"` | Runner as JSON, as for `node-ci.yml` |
+| `paths` | `README.md` | Space-separated files or globs to check |
+| `offline` | `false` | Check only local files and anchors, no network |
+| `root-dir` | empty | Folder that root-relative links (`/privacy/`) resolve against, relative to the repository root, e.g. `site` for a static site |
+
 ## Runners
 
 - **Public repositories** run on GitHub-hosted runners (`ubuntu-latest`).
