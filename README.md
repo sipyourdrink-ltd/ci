@@ -40,7 +40,7 @@ Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecos
 | `runs-on` | `"ubuntu-latest"` | Runner as JSON. Private repositories: `'["self-hosted","linux","vps"]'` |
 | `node-version` | `22` | Node.js version |
 | `working-directory` | `.` | Directory with `package.json` and `package-lock.json` |
-| `scripts` | `lint typecheck test build` | npm scripts run in order; missing ones are skipped |
+| `scripts` | `lint typecheck test build` | npm scripts run in order; missing ones are skipped, so a misspelt name is skipped too |
 | `audit-level` | `high` | `npm audit --omit=dev` threshold; empty disables it |
 | `timeout-minutes` | `20` | Job timeout |
 
@@ -48,7 +48,7 @@ Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecos
 
 - **Public repositories** run on GitHub-hosted runners (`ubuntu-latest`).
 - **Private repositories** run on a self-hosted runner on our own VPS, in a runner group that only private repositories may use. See [docs/vps-runner.md](docs/vps-runner.md).
-- A public repository never runs on the self-hosted runner, because anyone can open a pull request against it, and a public repository never builds private code, because its logs and artifacts are public.
+- A public repository never runs on the self-hosted runner (enforced by the runner group's repository access, not by these workflows), because anyone can open a pull request against it, and a public repository never builds private code, because its logs and artifacts are public.
 
 ## Security defaults
 

@@ -47,7 +47,8 @@ jobs:
           set -euo pipefail
           args="--no-progress --max-retries 2 --retry-wait-time 5 --accept 200,206,429 --exclude-loopback"
           if [ "$OFFLINE" = "true" ]; then args="$args --offline"; fi
-          printf 'value=%s %s\n' "$args" "$PATHS" >> "$GITHUB_OUTPUT"
+          paths=$(printf '%s' "$PATHS" | tr '\r\n' '  ')
+          printf 'value=%s %s\n' "$args" "$paths" >> "$GITHUB_OUTPUT"
 
       - name: Check links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
