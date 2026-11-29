@@ -1,0 +1,58 @@
+# Reusable link check (lychee) for Markdown and HTML.
+#
+#   jobs:
+#     links:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<sha> # v1
+#       with:
+#         paths: "README.md docs/**/*.md"
+
+name: links
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner as JSON, see node-ci.yml.
+        type: string
+        default: '"ubuntu-latest"'
+      paths:
+        description: Space-separated files or globs to check.
+        type: string
+        default: "README.md"
+      offline:
+        description: Check only local links and anchors (no network).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: links · ${{ inputs.paths }}
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build lychee arguments
+        id: args
+        env:
+          PATHS: ${{ inputs.paths }}
+          OFFLINE: ${{ inputs.offline }}
+        run: |
+          set -euo pipefail
+          args="--no-progress --max-retries 2 --retry-wait-time 5 --accept 200,206,429 --exclude-loopback"
+          if [ "$OFFLINE" = "true" ]; then args="$args --offline"; fi
+          paths=$(printf '%s' "$PATHS" | tr '\r\n' '  ')
+          printf 'value=%s %s\n' "$args" "$paths" >> "$GITHUB_OUTPUT"
+
+      - name: Check links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: ${{ steps.args.outputs.value }}
+          fail: true
+          jobSummary: true
