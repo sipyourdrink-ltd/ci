@@ -23,6 +23,10 @@ on:
         description: Check only local links and anchors (no network).
         type: boolean
         default: false
+      root-dir:
+        description: Directory, relative to the repository root, that root-relative links such as /privacy/ resolve against (a static site's output folder). Empty leaves them unresolved.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -43,10 +47,20 @@ jobs:
         env:
           PATHS: ${{ inputs.paths }}
           OFFLINE: ${{ inputs.offline }}
+          ROOT_DIR: ${{ inputs.root-dir }}
         run: |
           set -euo pipefail
           args="--no-progress --max-retries 2 --retry-wait-time 5 --accept 200,206,429 --exclude-loopback"
           if [ "$OFFLINE" = "true" ]; then args="$args --offline"; fi
+          if [ -n "$ROOT_DIR" ]; then
+            case "$ROOT_DIR" in
+              /* | *..* | *[[:space:]]*) echo "root-dir must be a relative path without '..' or spaces" >&2; exit 1 ;;
+            esac
+            if [ ! -d "$GITHUB_WORKSPACE/$ROOT_DIR" ]; then
+              echo "root-dir '$ROOT_DIR' is not a directory" >&2; exit 1
+            fi
+            args="$args --root-dir $GITHUB_WORKSPACE/$ROOT_DIR"
+          fi
           paths=$(printf '%s' "$PATHS" | tr '\r\n' '  ')
           printf 'value=%s %s\n' "$args" "$paths" >> "$GITHUB_OUTPUT"
 
