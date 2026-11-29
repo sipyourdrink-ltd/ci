@@ -48,21 +48,38 @@ jobs:
           PATHS: ${{ inputs.paths }}
           OFFLINE: ${{ inputs.offline }}
           ROOT_DIR: ${{ inputs.root-dir }}
+        # lychee-action runs `eval lychee ... ${ARGS}`, so everything placed in
+        # ARGS is shell code. Inputs are therefore limited to a strict character
+        # set, and each path is single-quoted so that globs reach lychee intact
+        # (lychee expands `**` itself; bash without globstar would not).
         run: |
           set -euo pipefail
+          set -f
           args="--no-progress --max-retries 2 --retry-wait-time 5 --accept 200,206,429 --exclude-loopback"
           if [ "$OFFLINE" = "true" ]; then args="$args --offline"; fi
           if [ -n "$ROOT_DIR" ]; then
             case "$ROOT_DIR" in
-              /* | *..* | *[[:space:]]*) echo "root-dir must be a relative path without '..' or spaces" >&2; exit 1 ;;
+              /* | -* | *..* | *[!A-Za-z0-9._/-]*)
+                echo "root-dir must be a relative path of letters, digits, '.', '_', '-' and '/', without '..'" >&2; exit 1 ;;
             esac
             if [ ! -d "$GITHUB_WORKSPACE/$ROOT_DIR" ]; then
               echo "root-dir '$ROOT_DIR' is not a directory" >&2; exit 1
             fi
-            args="$args --root-dir $GITHUB_WORKSPACE/$ROOT_DIR"
+            args="$args --root-dir '$GITHUB_WORKSPACE/$ROOT_DIR'"
+            case "$GITHUB_WORKSPACE" in
+              *[!A-Za-z0-9._/-]*) echo "unexpected characters in GITHUB_WORKSPACE" >&2; exit 1 ;;
+            esac
           fi
-          paths=$(printf '%s' "$PATHS" | tr '\r\n' '  ')
-          printf 'value=%s %s\n' "$args" "$paths" >> "$GITHUB_OUTPUT"
+          quoted=""
+          for p in $(printf '%s' "$PATHS" | tr '\r\n\t' '   '); do
+            case "$p" in
+              -* | *[!A-Za-z0-9._/*?-]*)
+                echo "path '$p' rejected: use letters, digits, '.', '_', '-', '/', '*' and '?' only" >&2; exit 1 ;;
+            esac
+            quoted="$quoted '$p'"
+          done
+          if [ -z "$quoted" ]; then echo "paths is empty" >&2; exit 1; fi
+          printf 'value=%s --%s\n' "$args" "$quoted" >> "$GITHUB_OUTPUT"
 
       - name: Check links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

@@ -24,9 +24,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   node:
-    uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<commit-sha> # v1
+    uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<commit-sha> # v1.N
   links:
-    uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<commit-sha> # v1
+    uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<commit-sha> # v1.N
     with:
       paths: "README.md"
 ```
@@ -61,7 +61,15 @@ Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecos
 
 ## Security defaults
 
-Every workflow sets `permissions: contents: read`, checks out with `persist-credentials: false`, pins third-party actions to commit SHAs and passes inputs through environment variables rather than `${{ }}` inside `run:`. `self-check.yml` enforces this with zizmor.
+Every workflow sets `permissions: contents: read`, checks out with `persist-credentials: false`, pins third-party actions to commit SHAs and passes inputs through environment variables rather than `${{ }}` inside `run:`. `self-check.yml` checks this with actionlint and a pinned zizmor version.
+
+`lychee-action` evaluates its `args` with `eval`, which zizmor cannot see through. `links.yml` therefore accepts only letters, digits, `.`, `_`, `-`, `/`, `*` and `?` in `paths` (no leading `-`), and only letters, digits, `.`, `_`, `-` and `/` in `root-dir` (no `..`). It single-quotes every path, so globs such as `docs/**/*.md` reach lychee unexpanded and lychee matches every depth.
+
+## Releases
+
+Callers pin a commit SHA with the tag as a comment, and Dependabot moves the pin when a newer tag exists. After a change merges to `main`, tag the merge commit with the next `v1.N` (annotated, `git tag -a v1.N -m "..." <sha>`) and push the tag. A merge without a tag reaches no caller. Breaking input changes go to `v2`.
+
+In callers, list `sipyourdrink-ltd/*` under `cooldown.exclude` in `dependabot.yml` so these bumps are not held back by the cooldown meant for third-party releases.
 
 ## License
 
