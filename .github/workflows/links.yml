@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     links:
-#       uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<sha> # v1
+#       uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<sha> # v1.N
 #       with:
 #         paths: "README.md docs/**/*.md"
 
@@ -48,38 +48,54 @@ jobs:
           PATHS: ${{ inputs.paths }}
           OFFLINE: ${{ inputs.offline }}
           ROOT_DIR: ${{ inputs.root-dir }}
-        # lychee-action runs `eval lychee ... ${ARGS}`, so everything placed in
-        # ARGS is shell code. Inputs are therefore limited to a strict character
-        # set, and each path is single-quoted so that globs reach lychee intact
-        # (lychee expands `**` itself; bash without globstar would not).
+        # lychee-action runs `eval lychee ... ${ARGS}` with ${ARGS} unquoted, so
+        # bash applies pathname expansion to ARGS and then evaluates the result.
+        # A glob in ARGS would expand to repository file names, and a crafted
+        # file name would run as shell code. Paths and globs therefore go into
+        # a file that lychee reads itself (--files-from); ARGS holds only
+        # options and absolute directories made of [A-Za-z0-9._/-], which the
+        # last check below enforces.
+        shell: bash
         run: |
           set -euo pipefail
           set -f
+          for v in "$GITHUB_WORKSPACE" "$RUNNER_TEMP"; do
+            case "$v" in
+              /*) ;;
+              *) echo "expected an absolute runner path, got '$v'" >&2; exit 1 ;;
+            esac
+            case "$v" in
+              *[!A-Za-z0-9._/-]*) echo "unexpected characters in runner path '$v'" >&2; exit 1 ;;
+            esac
+          done
           args="--no-progress --max-retries 2 --retry-wait-time 5 --accept 200,206,429 --exclude-loopback"
           if [ "$OFFLINE" = "true" ]; then args="$args --offline"; fi
           if [ -n "$ROOT_DIR" ]; then
             case "$ROOT_DIR" in
               /* | -* | *..* | *[!A-Za-z0-9._/-]*)
-                echo "root-dir must be a relative path of letters, digits, '.', '_', '-' and '/', without '..'" >&2; exit 1 ;;
+                echo "root-dir must be a relative path of letters, digits, '.', '_', '-' and '/', not starting with '/' or '-', without '..'" >&2; exit 1 ;;
             esac
             if [ ! -d "$GITHUB_WORKSPACE/$ROOT_DIR" ]; then
               echo "root-dir '$ROOT_DIR' is not a directory" >&2; exit 1
             fi
-            args="$args --root-dir '$GITHUB_WORKSPACE/$ROOT_DIR'"
-            case "$GITHUB_WORKSPACE" in
-              *[!A-Za-z0-9._/-]*) echo "unexpected characters in GITHUB_WORKSPACE" >&2; exit 1 ;;
-            esac
+            args="$args --root-dir $GITHUB_WORKSPACE/$ROOT_DIR"
           fi
-          quoted=""
+          list="$RUNNER_TEMP/lychee-inputs.txt"
+          : > "$list"
           for p in $(printf '%s' "$PATHS" | tr '\r\n\t' '   '); do
             case "$p" in
               -* | *[!A-Za-z0-9._/*?-]*)
                 echo "path '$p' rejected: use letters, digits, '.', '_', '-', '/', '*' and '?' only" >&2; exit 1 ;;
             esac
-            quoted="$quoted '$p'"
+            printf '%s\n' "$p" >> "$list"
           done
-          if [ -z "$quoted" ]; then echo "paths is empty" >&2; exit 1; fi
-          printf 'value=%s --%s\n' "$args" "$quoted" >> "$GITHUB_OUTPUT"
+          if [ ! -s "$list" ]; then echo "paths is empty" >&2; exit 1; fi
+          args="$args --files-from $list"
+          case "$args" in
+            *[!A-Za-z0-9._/,\ -]*) echo "internal: unsafe characters in lychee arguments" >&2; exit 1 ;;
+          esac
+          echo "lychee inputs:"; cat "$list"
+          printf 'value=%s\n' "$args" >> "$GITHUB_OUTPUT"
 
       - name: Check links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

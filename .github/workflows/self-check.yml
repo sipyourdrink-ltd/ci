@@ -40,3 +40,11 @@ jobs:
         with:
           advanced-security: false
           version: 1.33.1 # pinned zizmor binary; bump deliberately
+
+  # Runs the reusable link check on this repository's own docs, so a change
+  # to links.yml is exercised end to end (args step, --files-from, lychee).
+  links:
+    uses: ./.github/workflows/links.yml
+    with:
+      paths: "README.md docs/**/*.md"
+      offline: true
