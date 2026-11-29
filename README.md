@@ -6,7 +6,7 @@ Shared GitHub Actions workflows for `sipyourdrink-ltd` repositories. A repositor
 |---|---|
 | [`node-ci.yml`](.github/workflows/node-ci.yml) | `npm ci`, then each of `lint typecheck test build` that the repository defines (`npm run --if-present`), then `npm audit --omit=dev` |
 | [`links.yml`](.github/workflows/links.yml) | [lychee](https://github.com/lycheeverse/lychee) link check for Markdown/HTML, optionally offline |
-| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows |
+| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, and `links.yml` on its docs as an end-to-end test |
 
 ## Use
 
@@ -24,14 +24,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   node:
-    uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<commit-sha> # v1
+    uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<commit-sha> # v1.N
   links:
-    uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<commit-sha> # v1
+    uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<commit-sha> # v1.N
     with:
       paths: "README.md"
 ```
 
-Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecosystem: github-actions`) keeps the pin current.
+Pin `uses:` to the commit that a `v1.N` tag points to, with the tag as a comment; Dependabot (`package-ecosystem: github-actions`) keeps the pin current. See [Releases](#releases).
 
 ### Inputs of `node-ci.yml`
 
@@ -61,7 +61,17 @@ Pin `uses:` to a commit SHA with the tag as a comment; Dependabot (`package-ecos
 
 ## Security defaults
 
-Every workflow sets `permissions: contents: read`, checks out with `persist-credentials: false`, pins third-party actions to commit SHAs and passes inputs through environment variables rather than `${{ }}` inside `run:`. `self-check.yml` enforces this with zizmor.
+Every workflow sets `permissions: contents: read`, checks out with `persist-credentials: false`, pins third-party actions to commit SHAs and passes inputs through environment variables rather than `${{ }}` inside `run:`. `self-check.yml` checks this with actionlint and a pinned zizmor version.
+
+`lychee-action` runs `eval lychee … ${ARGS}` with `ARGS` unquoted, so bash expands globs in `ARGS` against the checkout and then evaluates the result as code; zizmor cannot see through this. `links.yml` therefore never puts a path or glob into `ARGS`. It writes the `paths` entries to a file under `$RUNNER_TEMP` and passes `--files-from`, so lychee expands the globs itself (`docs/**/*.md` matches every depth). `ARGS` holds only options and absolute directories made of letters, digits, `.`, `_`, `-` and `/`, and the step fails if anything else gets in. Inputs are limited as well: `paths` to letters, digits, `.`, `_`, `-`, `/`, `*` and `?` with no leading `-`; `root-dir` to letters, digits, `.`, `_`, `-` and `/`, not starting with `/` or `-`, without `..`.
+
+## Releases
+
+- After a change merges to `main`, tag the merge commit with the next `v1.N` (annotated: `git tag -a v1.N -m "..." <sha>`) and push the tag. Breaking input changes go to `v2.0`.
+- Callers pin the commit of a `v1.N` tag, not a branch commit. Dependabot looks up the tag that points at the pinned commit (the `# v1.N` comment is only rewritten, not read) and proposes newer tags of the same shape, `v1.N` → `v1.M`. A merge that is not tagged reaches no caller pinned this way.
+- A caller pinned to an untagged commit gets the latest commit on `main` proposed instead, so pin tagged commits only.
+- `v1` (on `2fd0199`) is the first release and has a one-part name; Dependabot does not move a `v1` pin to `v1.N`. Repin such callers once by hand.
+- In callers, list `sipyourdrink-ltd/*` under `cooldown.exclude` in `dependabot.yml` so these bumps are not held back by the cooldown meant for third-party releases.
 
 ## License
 

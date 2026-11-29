@@ -3,11 +3,11 @@
 # Caller (public repo):
 #   jobs:
 #     ci:
-#       uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<sha> # v1
+#       uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<sha> # v1.N
 #
 # Caller (private repo on the self-hosted VPS runner):
 #     ci:
-#       uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<sha> # v1
+#       uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<sha> # v1.N
 #       with:
 #         runs-on: '["self-hosted", "linux", "vps"]'
 #
@@ -77,6 +77,7 @@ jobs:
           SCRIPTS: ${{ inputs.scripts }}
         run: |
           set -euo pipefail
+          set -f # split on whitespace only; no filename globbing
           for name in $SCRIPTS; do
             echo "::group::npm run $name"
             npm run --if-present "$name"

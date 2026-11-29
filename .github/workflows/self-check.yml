@@ -1,5 +1,6 @@
-# Lints this repository's own workflows: actionlint for syntax and
-# expressions, zizmor for security findings (injection, pinning, permissions).
+# Checks this repository: actionlint for syntax and expressions, zizmor for
+# security findings (injection, pinning, permissions), and links.yml run on
+# the docs as an end-to-end test of the reusable link check.
 
 name: self-check
 
@@ -39,3 +40,13 @@ jobs:
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           advanced-security: false
+          version: 1.33.1 # pinned zizmor binary; bump deliberately
+
+  # Runs the reusable link check on this repository's own docs, so a change
+  # to links.yml is exercised end to end (args step, --files-from, lychee).
+  links:
+    # zizmor suggests `$/...`, which actionlint 1.7.12 rejects; keep `./...`.
+    uses: ./.github/workflows/links.yml # zizmor: ignore[self-repository]
+    with:
+      paths: "README.md docs/**/*.md"
+      offline: true
