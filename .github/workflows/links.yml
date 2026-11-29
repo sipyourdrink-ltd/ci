@@ -52,9 +52,10 @@ jobs:
         # bash applies pathname expansion to ARGS and then evaluates the result.
         # A glob in ARGS would expand to repository file names, and a crafted
         # file name would run as shell code. Paths and globs therefore go into
-        # a file that lychee reads itself (--files-from); ARGS holds only
-        # options and absolute directories made of [A-Za-z0-9._/-], which the
-        # last check below enforces.
+        # a file that lychee reads itself (--files-from). Runner paths and
+        # root-dir must match [A-Za-z0-9._/-]; the last check below keeps ARGS
+        # to those characters plus space and comma, so nothing in it can glob
+        # or run.
         shell: bash
         run: |
           set -euo pipefail
