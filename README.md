@@ -6,7 +6,7 @@ Shared GitHub Actions workflows for `sipyourdrink-ltd` repositories. A repositor
 |---|---|
 | [`node-ci.yml`](.github/workflows/node-ci.yml) | `npm ci`, then each of `lint typecheck test build` that the repository defines (`npm run --if-present`), then `npm audit --omit=dev` |
 | [`static-site-ci.yml`](.github/workflows/static-site-ci.yml) | Static HTML/JSON validation (`<title>` presence, strict finite JSON parsing), zero-emoji UI hygiene, and repo-defined Python check scripts (e.g. `tools/check_i18n.py`) for zero-Node sites |
-| [`ui-hygiene.yml`](.github/workflows/ui-hygiene.yml) | Enforces the studio-wide zero-emoji policy across UI source and JSON paths and validates strict JSON snapshots (`shared-legal.json`, `phosphor.json`, `design.lock.json`) |
+| [`ui-hygiene.yml`](.github/workflows/ui-hygiene.yml) | Enforces the studio-wide zero-emoji policy across UI source and JSON paths and validates strict JSON syntax (e.g. `shared-legal.json`, `phosphor.json`, `design.lock.json`) |
 | [`links.yml`](.github/workflows/links.yml) | [lychee](https://github.com/lycheeverse/lychee) link check for Markdown/HTML, optionally offline |
 | [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, plus end-to-end runs of `links.yml`, `ui-hygiene.yml`, and `static-site-ci.yml` |
 
@@ -64,7 +64,7 @@ Pin `uses:` to the commit that a `v1.N` tag points to, with the tag as a comment
 | Input | Default | Meaning |
 |---|---|---|
 | `runs-on` | `"ubuntu-latest"` | Runner as JSON, as for `node-ci.yml` |
-| `paths` | `app components site src` | Space-separated existing relative directories or files to scan (must match ≥1 `.ts`/`.tsx`/`.js`/`.jsx`/`.html`/`.css`/`.json` file) |
+| `paths` | `.` | Space-separated existing relative directories or files to scan (must match ≥1 `.ts`/`.tsx`/`.js`/`.jsx`/`.html`/`.css`/`.json` file) |
 | `exclude-substr` | `packages/templates public/cv/layouts tests __tests__` | Space-separated relative path prefixes (when containing `/`) or directory segment names to skip |
 | `timeout-minutes` | `5` | Job timeout |
 

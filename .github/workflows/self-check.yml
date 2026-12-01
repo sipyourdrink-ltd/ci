@@ -60,3 +60,4 @@ jobs:
     uses: ./.github/workflows/static-site-ci.yml # zizmor: ignore[self-repository]
     with:
       site-dir: "fixtures/self-check"
+      check-scripts: "fixtures/self-check/check_fixture.py"

@@ -23,7 +23,7 @@ on:
       paths:
         description: Space-separated relative directories or files to scan for banned emoji characters and strict JSON.
         type: string
-        default: "app components site src"
+        default: "."
       exclude-substr:
         description: Space-separated path prefixes or directory segment names to skip (e.g. test fixtures or CV layout corpus).
         type: string
@@ -77,7 +77,7 @@ jobs:
               "\u26F5\u26FA\u26FD\u2705\u270A-\u270B\u2728\u274C\u274E"
               "\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B-\u2B1C"
               "\u2B50\u2B55"
-              r"]|[^\s]" + "\uFE0F)"
+              r"]|[^\s][\uFE0F\u20E3])"
           )
           SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "out", "coverage", "vendor", ".venv", "__pycache__"}
           EXTS = {".ts", ".tsx", ".js", ".jsx", ".html", ".css", ".json"}
@@ -87,8 +87,8 @@ jobs:
 
           def is_excluded(rel: str, parts: tuple[str, ...], excludes: list[str]) -> bool:
               for ex in excludes:
-                  norm = ex.strip("/")
-                  if not norm:
+                  norm = pathlib.PurePosixPath(ex).as_posix().strip("/")
+                  if not norm or norm == ".":
                       continue
                   if "/" in norm:
                       if rel == norm or rel.startswith(norm + "/"):
@@ -106,7 +106,7 @@ jobs:
           hits = []
           scanned_files = 0
           for rp in raw_paths:
-              if not SAFE_REL_RE.match(rp) or rp.startswith("-") or ".." in rp.split("/"):
+              if rp != "." and (not SAFE_REL_RE.match(rp) or rp.startswith("-") or ".." in rp.split("/")):
                   print(f"ui-hygiene FAIL: unsafe relative path {rp!r}", file=sys.stderr)
                   sys.exit(1)
               root = pathlib.Path(rp)
@@ -115,10 +115,13 @@ jobs:
                   sys.exit(1)
               candidates = [root] if root.is_file() else sorted(root.rglob("*"))
               for f in candidates:
-                  if any(part in SKIP_DIRS for part in f.parts) or not f.is_file():
+                  if f.is_symlink() or not f.is_file():
                       continue
-                  rel = f.as_posix()
-                  if is_excluded(rel, f.parts, excludes):
+                  rel_to_root = () if root.is_file() else f.relative_to(root).parts
+                  if any(part in SKIP_DIRS for part in rel_to_root):
+                      continue
+                  rel = f.as_posix().lstrip("./") if rp == "." else f.as_posix()
+                  if is_excluded(rel, pathlib.PurePosixPath(rel).parts, excludes):
                       continue
                   suffix = f.suffix.lower()
                   if suffix not in EXTS:

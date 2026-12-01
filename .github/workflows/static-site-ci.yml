@@ -94,7 +94,7 @@ jobs:
               "\u26F5\u26FA\u26FD\u2705\u270A-\u270B\u2728\u274C\u274E"
               "\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B-\u2B1C"
               "\u2B50\u2B55"
-              r"]|[^\s]" + "\uFE0F)"
+              r"]|[^\s][\uFE0F\u20E3])"
           )
           SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "out", "coverage", "vendor", ".venv", "__pycache__"}
           EMOJI_EXTS = {".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".json"}
@@ -110,16 +110,36 @@ jobs:
           class StrictProbe(HTMLParser):
               def __init__(self) -> None:
                   super().__init__()
+                  self._in_svg = 0
+                  self._in_title = False
+                  self._buf: list[str] = []
                   self.has_title = False
               def handle_starttag(self, tag: str, attrs) -> None:
-                  if tag.lower() == "title":
-                      self.has_title = True
+                  t = tag.lower()
+                  if t == "svg":
+                      self._in_svg += 1
+                  elif t == "title" and self._in_svg == 0:
+                      self._in_title = True
+                      self._buf = []
+              def handle_endtag(self, tag: str) -> None:
+                  t = tag.lower()
+                  if t == "svg" and self._in_svg > 0:
+                      self._in_svg -= 1
+                  elif t == "title" and self._in_title:
+                      self._in_title = False
+                      if "".join(self._buf).strip():
+                          self.has_title = True
+              def handle_data(self, data: str) -> None:
+                  if self._in_title:
+                      self._buf.append(data)
 
           html_count = 0
           json_count = 0
           emoji_hits = []
           for f in sorted(site_dir.rglob("*")):
-              if any(part in SKIP_DIRS for part in f.parts) or not f.is_file():
+              if f.is_symlink() or not f.is_file():
+                  continue
+              if any(part in SKIP_DIRS for part in f.relative_to(site_dir).parts):
                   continue
               suffix = f.suffix.lower()
               if suffix not in EMOJI_EXTS:
