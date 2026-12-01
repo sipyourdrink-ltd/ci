@@ -1,0 +1,111 @@
+# Reusable UI hygiene gate for Sip Your Drink sites and apps.
+#
+# Enforces the studio-wide zero-emoji rule across source directories and
+# verifies valid JSON snapshots (e.g. shared-legal.json, phosphor.json).
+#
+# Caller:
+#   jobs:
+#     ui:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/ui-hygiene.yml@<sha> # v1.N
+#       with:
+#         paths: "app components"
+
+name: ui-hygiene
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner as JSON: "\"ubuntu-latest\"" (default) or "[\"self-hosted\",\"linux\",\"vps\"]".'
+        type: string
+        default: '"ubuntu-latest"'
+      paths:
+        description: Space-separated directories or files to scan for banned emoji characters.
+        type: string
+        default: "app components site src"
+      exclude-substr:
+        description: Space-separated path substrings to skip (e.g. test fixtures or CV layout corpus).
+        type: string
+        default: "packages/templates public/cv/layouts tests __tests__"
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 5
+
+permissions:
+  contents: read
+
+jobs:
+  ui-hygiene:
+    name: ui · zero-emoji & json check
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check zero-emoji rule and JSON validity
+        shell: bash
+        env:
+          SCAN_PATHS: ${{ inputs.paths }}
+          EXCLUDE_SUBSTR: ${{ inputs.exclude-substr }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+          import sys
+
+          EMOJI_RE = re.compile(
+              "["
+              "\U0001F300-\U0001FAFF"
+              "\U0001F1E6-\U0001F1FF"
+              "\U00002600-\U000026FF"
+              "\U00002700-\U000027BF"
+              "]"
+          )
+          SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "out", "coverage", "vendor", ".venv", "__pycache__"}
+          EXTS = {".ts", ".tsx", ".js", ".jsx", ".html", ".css"}
+
+          raw_paths = [p for p in os.environ.get("SCAN_PATHS", "").split() if p]
+          excludes = [e for e in os.environ.get("EXCLUDE_SUBSTR", "").split() if e]
+
+          hits = []
+          scanned_files = 0
+          for rp in raw_paths:
+              root = pathlib.Path(rp)
+              if not root.exists():
+                  continue
+              candidates = [root] if root.is_file() else sorted(root.rglob("*"))
+              for f in candidates:
+                  if any(part in SKIP_DIRS for part in f.parts) or not f.is_file():
+                      continue
+                  rel = f.as_posix()
+                  if any(ex in rel for ex in excludes):
+                      continue
+                  if f.suffix == ".json":
+                      try:
+                          json.loads(f.read_text(encoding="utf-8"))
+                      except Exception as exc:
+                          print(f"invalid JSON in {rel}: {exc}", file=sys.stderr)
+                          sys.exit(1)
+                      continue
+                  if f.suffix not in EXTS:
+                      continue
+                  scanned_files += 1
+                  for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                      found = EMOJI_RE.findall(line)
+                      if found:
+                          hits.append((rel, lineno, "".join(sorted(set(found))), line.strip()[:120]))
+
+          if hits:
+              print(f"ui-hygiene FAIL: {len(hits)} line(s) contain banned emoji characters:", file=sys.stderr)
+              for rel, lineno, chars, snippet in hits[:40]:
+                  print(f"  {rel}:{lineno} [{chars}] {snippet}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"ui-hygiene PASS: scanned {scanned_files} UI source file(s), 0 emoji characters.")
+          PY

@@ -5,8 +5,10 @@ Shared GitHub Actions workflows for `sipyourdrink-ltd` repositories. A repositor
 | Workflow | What it runs |
 |---|---|
 | [`node-ci.yml`](.github/workflows/node-ci.yml) | `npm ci`, then each of `lint typecheck test build` that the repository defines (`npm run --if-present`), then `npm audit --omit=dev` |
+| [`static-site-ci.yml`](.github/workflows/static-site-ci.yml) | Static HTML/JSON validation (`<title>` presence, strict JSON parsing) and repo-defined Python check scripts (e.g. `tools/check_i18n.py`) for zero-Node sites |
+| [`ui-hygiene.yml`](.github/workflows/ui-hygiene.yml) | Enforces the studio-wide zero-emoji policy across UI source paths and validates JSON snapshots (`shared-legal.json`, `phosphor.json`) |
 | [`links.yml`](.github/workflows/links.yml) | [lychee](https://github.com/lycheeverse/lychee) link check for Markdown/HTML, optionally offline |
-| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, and `links.yml` on its docs as an end-to-end test |
+| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, plus end-to-end runs of `links.yml` and `ui-hygiene.yml` |
 
 ## Use
 

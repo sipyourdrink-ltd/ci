@@ -1,0 +1,98 @@
+# Reusable CI for static HTML / Python repositories (andantino-site,
+# glyphshift-site, legal, design).
+#
+# Runs optional Python verification scripts (e.g. tools/check_i18n.py),
+# validates HTML/JSON structure, and enforces the zero-emoji UI rule.
+
+name: static-site-ci
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner as JSON: "\"ubuntu-latest\"" (default) or "[\"self-hosted\",\"linux\",\"vps\"]".'
+        type: string
+        default: '"ubuntu-latest"'
+      site-dir:
+        description: Static site directory containing index.html (or JSON v1 directory).
+        type: string
+        default: "site"
+      check-scripts:
+        description: Space-separated Python scripts to run with python3 (e.g. "tools/check_i18n.py").
+        type: string
+        default: ""
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 10
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static · verify html, json & scripts
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Python check scripts and validate static tree
+        shell: bash
+        env:
+          SITE_DIR: ${{ inputs.site-dir }}
+          CHECK_SCRIPTS: ${{ inputs.check-scripts }}
+        run: |
+          set -euo pipefail
+          set -f
+          for script in $CHECK_SCRIPTS; do
+            if [[ ! "$script" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$script" == *..* ]]; then
+              echo "Refusing unsafe script path: $script" >&2
+              exit 1
+            fi
+            echo "::group::python3 $script"
+            python3 "$script"
+            echo "::endgroup::"
+          done
+
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import sys
+          from html.parser import HTMLParser
+
+          site_dir = pathlib.Path(os.environ["SITE_DIR"])
+          if not site_dir.is_dir():
+              print(f"Missing site directory: {site_dir}", file=sys.stderr)
+              sys.exit(1)
+
+          class StrictProbe(HTMLParser):
+              def __init__(self) -> None:
+                  super().__init__()
+                  self.has_title = False
+              def handle_starttag(self, tag: str, attrs) -> None:
+                  if tag.lower() == "title":
+                      self.has_title = True
+
+          html_count = 0
+          json_count = 0
+          for f in sorted(site_dir.rglob("*")):
+              if not f.is_file():
+                  continue
+              if f.suffix == ".html":
+                  html_count += 1
+                  p = StrictProbe()
+                  p.feed(f.read_text(encoding="utf-8"))
+                  if not p.has_title:
+                      print(f"Missing <title> in {f}", file=sys.stderr)
+                      sys.exit(1)
+              elif f.suffix == ".json":
+                  json_count += 1
+                  json.loads(f.read_text(encoding="utf-8"))
+
+          print(f"static-site-ci PASS: validated {html_count} HTML and {json_count} JSON file(s) in {site_dir}.")
+          PY

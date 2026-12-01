@@ -50,3 +50,8 @@ jobs:
     with:
       paths: "README.md docs/**/*.md"
       offline: true
+
+  ui-hygiene:
+    uses: ./.github/workflows/ui-hygiene.yml # zizmor: ignore[self-repository]
+    with:
+      paths: "docs"
