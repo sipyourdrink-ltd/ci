@@ -3,6 +3,14 @@
 #
 # Runs optional Python verification scripts (e.g. tools/check_i18n.py),
 # validates HTML/JSON structure, and enforces the zero-emoji UI rule.
+#
+# Caller:
+#   jobs:
+#     static:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/static-site-ci.yml@<sha> # v1.N
+#       with:
+#         site-dir: "site"
+#         check-scripts: "tools/check_i18n.py"
 
 name: static-site-ci
 
@@ -14,11 +22,11 @@ on:
         type: string
         default: '"ubuntu-latest"'
       site-dir:
-        description: Static site directory containing index.html (or JSON v1 directory).
+        description: Relative static site directory containing HTML/CSS/JS/JSON assets.
         type: string
         default: "site"
       check-scripts:
-        description: Space-separated Python scripts to run with python3 (e.g. "tools/check_i18n.py").
+        description: Space-separated relative Python scripts to run with python3 (e.g. "tools/check_i18n.py").
         type: string
         default: ""
       timeout-minutes:
@@ -31,7 +39,7 @@ permissions:
 
 jobs:
   static:
-    name: static · verify html, json & scripts
+    name: static · verify html, json, emoji & scripts
     runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
@@ -48,13 +56,17 @@ jobs:
         run: |
           set -euo pipefail
           set -f
+          if [[ ! "$SITE_DIR" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || [[ "$SITE_DIR" == -* ]] || [[ "$SITE_DIR" == /* ]] || [[ "/$SITE_DIR/" == */../* ]]; then
+            echo "Refusing unsafe site-dir path: $SITE_DIR" >&2
+            exit 1
+          fi
           for script in $CHECK_SCRIPTS; do
-            if [[ ! "$script" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$script" == *..* ]]; then
-              echo "Refusing unsafe script path: $script" >&2
+            if [[ ! "$script" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || [[ "$script" == -* ]] || [[ "$script" == /* ]] || [[ "/$script/" == */../* ]] || [[ ! -f "$script" ]]; then
+              echo "Refusing unsafe or missing script path: $script" >&2
               exit 1
             fi
             echo "::group::python3 $script"
-            python3 "$script"
+            python3 -- "$script"
             echo "::endgroup::"
           done
 
@@ -62,8 +74,33 @@ jobs:
           import json
           import os
           import pathlib
+          import re
           import sys
           from html.parser import HTMLParser
+
+          EMOJI_RE = re.compile(
+              "(?:["
+              "\U0001F004\U0001F0CF\U0001F18E"
+              "\U0001F191-\U0001F19A"
+              "\U0001F1E6-\U0001F1FF"
+              "\U0001F201\U0001F21A\U0001F22F"
+              "\U0001F232-\U0001F236"
+              "\U0001F238-\U0001F23A"
+              "\U0001F250-\U0001F251"
+              "\U0001F300-\U0001FAFF"
+              "\u231A-\u231B\u23E9-\u23EC\u23F0\u23F3\u25FD-\u25FE"
+              "\u2614-\u2615\u2648-\u2653\u267F\u2693\u26A1\u26AA-\u26AB"
+              "\u26BD-\u26BE\u26C4-\u26C5\u26CE\u26D4\u26EA\u26F2-\u26F3"
+              "\u26F5\u26FA\u26FD\u2705\u270A-\u270B\u2728\u274C\u274E"
+              "\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B-\u2B1C"
+              "\u2B50\u2B55"
+              r"]|[^\s]" + "\uFE0F)"
+          )
+          SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "out", "coverage", "vendor", ".venv", "__pycache__"}
+          EMOJI_EXTS = {".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".json"}
+
+          def reject_non_finite(token: str) -> None:
+              raise ValueError(f"non-standard JSON constant {token!r}")
 
           site_dir = pathlib.Path(os.environ["SITE_DIR"])
           if not site_dir.is_dir():
@@ -80,19 +117,47 @@ jobs:
 
           html_count = 0
           json_count = 0
+          emoji_hits = []
           for f in sorted(site_dir.rglob("*")):
-              if not f.is_file():
+              if any(part in SKIP_DIRS for part in f.parts) or not f.is_file():
                   continue
-              if f.suffix == ".html":
+              suffix = f.suffix.lower()
+              if suffix not in EMOJI_EXTS:
+                  continue
+              try:
+                  content = f.read_text(encoding="utf-8")
+              except UnicodeDecodeError as exc:
+                  print(f"Invalid UTF-8 in {f}: {exc}", file=sys.stderr)
+                  sys.exit(1)
+              for lineno, line in enumerate(content.splitlines(), 1):
+                  found = EMOJI_RE.findall(line)
+                  if found:
+                      emoji_hits.append((f.as_posix(), lineno, "".join(sorted(set(found))), line.strip()[:120]))
+              if suffix == ".html":
                   html_count += 1
                   p = StrictProbe()
-                  p.feed(f.read_text(encoding="utf-8"))
+                  p.feed(content)
+                  p.close()
                   if not p.has_title:
                       print(f"Missing <title> in {f}", file=sys.stderr)
                       sys.exit(1)
-              elif f.suffix == ".json":
+              elif suffix == ".json":
                   json_count += 1
-                  json.loads(f.read_text(encoding="utf-8"))
+                  try:
+                      json.loads(content, parse_constant=reject_non_finite)
+                  except Exception as exc:
+                      print(f"Invalid JSON in {f}: {exc}", file=sys.stderr)
+                      sys.exit(1)
 
-          print(f"static-site-ci PASS: validated {html_count} HTML and {json_count} JSON file(s) in {site_dir}.")
+          if html_count == 0 and json_count == 0:
+              print(f"static-site-ci FAIL: found 0 HTML and 0 JSON files in {site_dir}", file=sys.stderr)
+              sys.exit(1)
+
+          if emoji_hits:
+              print(f"static-site-ci FAIL: {len(emoji_hits)} line(s) contain banned emoji characters:", file=sys.stderr)
+              for rel, lineno, chars, snippet in emoji_hits[:40]:
+                  print(f"  {rel}:{lineno} [{chars}] {snippet}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"static-site-ci PASS: validated {html_count} HTML and {json_count} JSON file(s) in {site_dir} (0 emoji).")
           PY

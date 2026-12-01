@@ -5,10 +5,10 @@ Shared GitHub Actions workflows for `sipyourdrink-ltd` repositories. A repositor
 | Workflow | What it runs |
 |---|---|
 | [`node-ci.yml`](.github/workflows/node-ci.yml) | `npm ci`, then each of `lint typecheck test build` that the repository defines (`npm run --if-present`), then `npm audit --omit=dev` |
-| [`static-site-ci.yml`](.github/workflows/static-site-ci.yml) | Static HTML/JSON validation (`<title>` presence, strict JSON parsing) and repo-defined Python check scripts (e.g. `tools/check_i18n.py`) for zero-Node sites |
-| [`ui-hygiene.yml`](.github/workflows/ui-hygiene.yml) | Enforces the studio-wide zero-emoji policy across UI source paths and validates JSON snapshots (`shared-legal.json`, `phosphor.json`) |
+| [`static-site-ci.yml`](.github/workflows/static-site-ci.yml) | Static HTML/JSON validation (`<title>` presence, strict finite JSON parsing), zero-emoji UI hygiene, and repo-defined Python check scripts (e.g. `tools/check_i18n.py`) for zero-Node sites |
+| [`ui-hygiene.yml`](.github/workflows/ui-hygiene.yml) | Enforces the studio-wide zero-emoji policy across UI source and JSON paths and validates strict JSON snapshots (`shared-legal.json`, `phosphor.json`, `design.lock.json`) |
 | [`links.yml`](.github/workflows/links.yml) | [lychee](https://github.com/lycheeverse/lychee) link check for Markdown/HTML, optionally offline |
-| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, plus end-to-end runs of `links.yml` and `ui-hygiene.yml` |
+| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, plus end-to-end runs of `links.yml`, `ui-hygiene.yml`, and `static-site-ci.yml` |
 
 ## Use
 
@@ -27,6 +27,10 @@ concurrency:
 jobs:
   node:
     uses: sipyourdrink-ltd/ci/.github/workflows/node-ci.yml@<commit-sha> # v1.N
+  ui:
+    uses: sipyourdrink-ltd/ci/.github/workflows/ui-hygiene.yml@<commit-sha> # v1.N
+    with:
+      paths: "app components"
   links:
     uses: sipyourdrink-ltd/ci/.github/workflows/links.yml@<commit-sha> # v1.N
     with:
@@ -45,6 +49,24 @@ Pin `uses:` to the commit that a `v1.N` tag points to, with the tag as a comment
 | `scripts` | `lint typecheck test build` | npm scripts run in order; missing ones are skipped, so a misspelt name is skipped too |
 | `audit-level` | `high` | `npm audit --omit=dev` threshold; empty disables it |
 | `timeout-minutes` | `20` | Job timeout |
+
+### Inputs of `static-site-ci.yml`
+
+| Input | Default | Meaning |
+|---|---|---|
+| `runs-on` | `"ubuntu-latest"` | Runner as JSON, as for `node-ci.yml` |
+| `site-dir` | `site` | Relative directory containing HTML/CSS/JS/JSON files (must contain ≥1 `.html` or `.json` file) |
+| `check-scripts` | empty | Space-separated relative Python scripts to run via `python3 -- <script>` (e.g. `tools/check_i18n.py tools/sync_design.py`) |
+| `timeout-minutes` | `10` | Job timeout |
+
+### Inputs of `ui-hygiene.yml`
+
+| Input | Default | Meaning |
+|---|---|---|
+| `runs-on` | `"ubuntu-latest"` | Runner as JSON, as for `node-ci.yml` |
+| `paths` | `app components site src` | Space-separated existing relative directories or files to scan (must match ≥1 `.ts`/`.tsx`/`.js`/`.jsx`/`.html`/`.css`/`.json` file) |
+| `exclude-substr` | `packages/templates public/cv/layouts tests __tests__` | Space-separated relative path prefixes (when containing `/`) or directory segment names to skip |
+| `timeout-minutes` | `5` | Job timeout |
 
 ### Inputs of `links.yml`
 
