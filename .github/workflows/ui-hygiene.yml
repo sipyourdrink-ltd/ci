@@ -105,23 +105,31 @@ jobs:
 
           hits = []
           scanned_files = 0
+          def iter_files(root: pathlib.Path) -> list[pathlib.Path]:
+              if root.is_symlink():
+                  return []
+              if root.is_file():
+                  return [root]
+              out: list[pathlib.Path] = []
+              for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+                  dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not (pathlib.Path(dirpath) / d).is_symlink())
+                  for fn in sorted(filenames):
+                      fp = pathlib.Path(dirpath) / fn
+                      if not fp.is_symlink() and fp.is_file():
+                          out.append(fp)
+              return out
+
           for rp in raw_paths:
-              if rp != "." and (not SAFE_REL_RE.match(rp) or rp.startswith("-") or ".." in rp.split("/")):
+              if not SAFE_REL_RE.match(rp) or rp.startswith("-") or ".." in rp.split("/"):
                   print(f"ui-hygiene FAIL: unsafe relative path {rp!r}", file=sys.stderr)
                   sys.exit(1)
               root = pathlib.Path(rp)
               if not root.exists():
                   print(f"ui-hygiene FAIL: path does not exist: {rp}", file=sys.stderr)
                   sys.exit(1)
-              candidates = [root] if root.is_file() else sorted(root.rglob("*"))
-              for f in candidates:
-                  if f.is_symlink() or not f.is_file():
-                      continue
-                  rel_to_root = () if root.is_file() else f.relative_to(root).parts
-                  if any(part in SKIP_DIRS for part in rel_to_root):
-                      continue
-                  rel = f.as_posix().lstrip("./") if rp == "." else f.as_posix()
-                  if is_excluded(rel, pathlib.PurePosixPath(rel).parts, excludes):
+              for f in iter_files(root):
+                  rel = f.as_posix()
+                  if is_excluded(rel, f.parts, excludes):
                       continue
                   suffix = f.suffix.lower()
                   if suffix not in EXTS:
