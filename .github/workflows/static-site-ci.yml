@@ -1,0 +1,183 @@
+# Reusable CI for static HTML / Python repositories (andantino-site,
+# glyphshift-site, legal, design).
+#
+# Runs optional Python verification scripts (e.g. tools/check_i18n.py),
+# validates HTML/JSON structure, and enforces the zero-emoji UI rule.
+#
+# Caller:
+#   jobs:
+#     static:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/static-site-ci.yml@<sha> # v1.N
+#       with:
+#         site-dir: "site"
+#         check-scripts: "tools/check_i18n.py"
+
+name: static-site-ci
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner as JSON: "\"ubuntu-latest\"" (default) or "[\"self-hosted\",\"linux\",\"vps\"]".'
+        type: string
+        default: '"ubuntu-latest"'
+      site-dir:
+        description: Relative static site directory containing HTML/CSS/JS/JSON assets.
+        type: string
+        default: "site"
+      check-scripts:
+        description: Space-separated relative Python scripts to run with python3 (e.g. "tools/check_i18n.py").
+        type: string
+        default: ""
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 10
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static · verify html, json, emoji & scripts
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Python check scripts and validate static tree
+        shell: bash
+        env:
+          SITE_DIR: ${{ inputs.site-dir }}
+          CHECK_SCRIPTS: ${{ inputs.check-scripts }}
+        run: |
+          set -euo pipefail
+          set -f
+          if [[ ! "$SITE_DIR" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || [[ "$SITE_DIR" == -* ]] || [[ "$SITE_DIR" == /* ]] || [[ "/$SITE_DIR/" == */../* ]]; then
+            echo "Refusing unsafe site-dir path: $SITE_DIR" >&2
+            exit 1
+          fi
+          for script in $CHECK_SCRIPTS; do
+            if [[ ! "$script" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || [[ "$script" == -* ]] || [[ "$script" == /* ]] || [[ "/$script/" == */../* ]] || [[ ! -f "$script" ]]; then
+              echo "Refusing unsafe or missing script path: $script" >&2
+              exit 1
+            fi
+            echo "::group::python3 $script"
+            python3 -- "$script"
+            echo "::endgroup::"
+          done
+
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+          import sys
+          from html.parser import HTMLParser
+
+          EMOJI_RE = re.compile(
+              "(?:["
+              "\U0001F004\U0001F0CF\U0001F18E"
+              "\U0001F191-\U0001F19A"
+              "\U0001F1E6-\U0001F1FF"
+              "\U0001F201\U0001F21A\U0001F22F"
+              "\U0001F232-\U0001F236"
+              "\U0001F238-\U0001F23A"
+              "\U0001F250-\U0001F251"
+              "\U0001F300-\U0001FAFF"
+              "\u231A-\u231B\u23E9-\u23EC\u23F0\u23F3\u25FD-\u25FE"
+              "\u2614-\u2615\u2648-\u2653\u267F\u2693\u26A1\u26AA-\u26AB"
+              "\u26BD-\u26BE\u26C4-\u26C5\u26CE\u26D4\u26EA\u26F2-\u26F3"
+              "\u26F5\u26FA\u26FD\u2705\u270A-\u270B\u2728\u274C\u274E"
+              "\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B-\u2B1C"
+              "\u2B50\u2B55"
+              r"]|[^\s][\uFE0F\u20E3])"
+          )
+          SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "out", "coverage", "vendor", ".venv", "__pycache__"}
+          EMOJI_EXTS = {".html", ".css", ".js", ".jsx", ".ts", ".tsx", ".json"}
+
+          def reject_non_finite(token: str) -> None:
+              raise ValueError(f"non-standard JSON constant {token!r}")
+
+          site_dir = pathlib.Path(os.environ["SITE_DIR"])
+          if not site_dir.is_dir():
+              print(f"Missing site directory: {site_dir}", file=sys.stderr)
+              sys.exit(1)
+
+          class StrictProbe(HTMLParser):
+              def __init__(self) -> None:
+                  super().__init__()
+                  self._in_svg = 0
+                  self._in_title = False
+                  self._buf: list[str] = []
+                  self.has_title = False
+              def handle_starttag(self, tag: str, attrs) -> None:
+                  t = tag.lower()
+                  if t == "svg":
+                      self._in_svg += 1
+                  elif t == "title" and self._in_svg == 0:
+                      self._in_title = True
+                      self._buf = []
+              def handle_endtag(self, tag: str) -> None:
+                  t = tag.lower()
+                  if t == "svg" and self._in_svg > 0:
+                      self._in_svg -= 1
+                  elif t == "title" and self._in_title:
+                      self._in_title = False
+                      if "".join(self._buf).strip():
+                          self.has_title = True
+              def handle_data(self, data: str) -> None:
+                  if self._in_title:
+                      self._buf.append(data)
+
+          html_count = 0
+          json_count = 0
+          emoji_hits = []
+          for f in sorted(site_dir.rglob("*")):
+              if f.is_symlink() or not f.is_file():
+                  continue
+              if any(part in SKIP_DIRS for part in f.relative_to(site_dir).parts):
+                  continue
+              suffix = f.suffix.lower()
+              if suffix not in EMOJI_EXTS:
+                  continue
+              try:
+                  content = f.read_text(encoding="utf-8")
+              except UnicodeDecodeError as exc:
+                  print(f"Invalid UTF-8 in {f}: {exc}", file=sys.stderr)
+                  sys.exit(1)
+              for lineno, line in enumerate(content.splitlines(), 1):
+                  found = EMOJI_RE.findall(line)
+                  if found:
+                      emoji_hits.append((f.as_posix(), lineno, "".join(sorted(set(found))), line.strip()[:120]))
+              if suffix == ".html":
+                  html_count += 1
+                  p = StrictProbe()
+                  p.feed(content)
+                  p.close()
+                  if not p.has_title:
+                      print(f"Missing <title> in {f}", file=sys.stderr)
+                      sys.exit(1)
+              elif suffix == ".json":
+                  json_count += 1
+                  try:
+                      json.loads(content, parse_constant=reject_non_finite)
+                  except Exception as exc:
+                      print(f"Invalid JSON in {f}: {exc}", file=sys.stderr)
+                      sys.exit(1)
+
+          if html_count == 0 and json_count == 0:
+              print(f"static-site-ci FAIL: found 0 HTML and 0 JSON files in {site_dir}", file=sys.stderr)
+              sys.exit(1)
+
+          if emoji_hits:
+              print(f"static-site-ci FAIL: {len(emoji_hits)} line(s) contain banned emoji characters:", file=sys.stderr)
+              for rel, lineno, chars, snippet in emoji_hits[:40]:
+                  print(f"  {rel}:{lineno} [{chars}] {snippet}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"static-site-ci PASS: validated {html_count} HTML and {json_count} JSON file(s) in {site_dir} (0 emoji).")
+          PY

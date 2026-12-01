@@ -1,0 +1,157 @@
+# Reusable UI hygiene gate for Sip Your Drink sites and apps.
+#
+# Enforces the studio-wide zero-emoji rule across UI source and JSON files and
+# verifies strict JSON syntax (rejecting NaN/Infinity). Fails closed if zero
+# files match so misconfigured paths never pass silently.
+#
+# Caller:
+#   jobs:
+#     ui:
+#       uses: sipyourdrink-ltd/ci/.github/workflows/ui-hygiene.yml@<sha> # v1.N
+#       with:
+#         paths: "app components"
+
+name: ui-hygiene
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: 'Runner as JSON: "\"ubuntu-latest\"" (default) or "[\"self-hosted\",\"linux\",\"vps\"]".'
+        type: string
+        default: '"ubuntu-latest"'
+      paths:
+        description: Space-separated relative directories or files to scan for banned emoji characters and strict JSON.
+        type: string
+        default: "."
+      exclude-substr:
+        description: Space-separated path prefixes or directory segment names to skip (e.g. test fixtures or CV layout corpus).
+        type: string
+        default: "packages/templates public/cv/layouts tests __tests__"
+      timeout-minutes:
+        description: Job timeout.
+        type: number
+        default: 5
+
+permissions:
+  contents: read
+
+jobs:
+  ui-hygiene:
+    name: ui · zero-emoji & json check
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check zero-emoji rule and strict JSON validity
+        shell: bash
+        env:
+          SCAN_PATHS: ${{ inputs.paths }}
+          EXCLUDE_SUBSTR: ${{ inputs.exclude-substr }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+          import sys
+
+          SAFE_REL_RE = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._/-]*$")
+          EMOJI_RE = re.compile(
+              "(?:["
+              "\U0001F004\U0001F0CF\U0001F18E"
+              "\U0001F191-\U0001F19A"
+              "\U0001F1E6-\U0001F1FF"
+              "\U0001F201\U0001F21A\U0001F22F"
+              "\U0001F232-\U0001F236"
+              "\U0001F238-\U0001F23A"
+              "\U0001F250-\U0001F251"
+              "\U0001F300-\U0001FAFF"
+              "\u231A-\u231B\u23E9-\u23EC\u23F0\u23F3\u25FD-\u25FE"
+              "\u2614-\u2615\u2648-\u2653\u267F\u2693\u26A1\u26AA-\u26AB"
+              "\u26BD-\u26BE\u26C4-\u26C5\u26CE\u26D4\u26EA\u26F2-\u26F3"
+              "\u26F5\u26FA\u26FD\u2705\u270A-\u270B\u2728\u274C\u274E"
+              "\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B-\u2B1C"
+              "\u2B50\u2B55"
+              r"]|[^\s][\uFE0F\u20E3])"
+          )
+          SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "out", "coverage", "vendor", ".venv", "__pycache__"}
+          EXTS = {".ts", ".tsx", ".js", ".jsx", ".html", ".css", ".json"}
+
+          def reject_non_finite(token: str) -> None:
+              raise ValueError(f"non-standard JSON constant {token!r}")
+
+          def is_excluded(rel: str, parts: tuple[str, ...], excludes: list[str]) -> bool:
+              for ex in excludes:
+                  norm = pathlib.PurePosixPath(ex).as_posix().strip("/")
+                  if not norm or norm == ".":
+                      continue
+                  if "/" in norm:
+                      if rel == norm or rel.startswith(norm + "/"):
+                          return True
+                  elif norm in parts:
+                      return True
+              return False
+
+          raw_paths = [p for p in os.environ.get("SCAN_PATHS", "").split() if p]
+          excludes = [e for e in os.environ.get("EXCLUDE_SUBSTR", "").split() if e]
+          if not raw_paths:
+              print("ui-hygiene FAIL: empty paths input", file=sys.stderr)
+              sys.exit(1)
+
+          hits = []
+          scanned_files = 0
+          for rp in raw_paths:
+              if rp != "." and (not SAFE_REL_RE.match(rp) or rp.startswith("-") or ".." in rp.split("/")):
+                  print(f"ui-hygiene FAIL: unsafe relative path {rp!r}", file=sys.stderr)
+                  sys.exit(1)
+              root = pathlib.Path(rp)
+              if not root.exists():
+                  print(f"ui-hygiene FAIL: path does not exist: {rp}", file=sys.stderr)
+                  sys.exit(1)
+              candidates = [root] if root.is_file() else sorted(root.rglob("*"))
+              for f in candidates:
+                  if f.is_symlink() or not f.is_file():
+                      continue
+                  rel_to_root = () if root.is_file() else f.relative_to(root).parts
+                  if any(part in SKIP_DIRS for part in rel_to_root):
+                      continue
+                  rel = f.as_posix().lstrip("./") if rp == "." else f.as_posix()
+                  if is_excluded(rel, pathlib.PurePosixPath(rel).parts, excludes):
+                      continue
+                  suffix = f.suffix.lower()
+                  if suffix not in EXTS:
+                      continue
+                  try:
+                      content = f.read_text(encoding="utf-8")
+                  except UnicodeDecodeError as exc:
+                      print(f"ui-hygiene FAIL: invalid UTF-8 in {rel}: {exc}", file=sys.stderr)
+                      sys.exit(1)
+                  if suffix == ".json":
+                      try:
+                          json.loads(content, parse_constant=reject_non_finite)
+                      except Exception as exc:
+                          print(f"ui-hygiene FAIL: invalid JSON in {rel}: {exc}", file=sys.stderr)
+                          sys.exit(1)
+                  scanned_files += 1
+                  for lineno, line in enumerate(content.splitlines(), 1):
+                      found = EMOJI_RE.findall(line)
+                      if found:
+                          hits.append((rel, lineno, "".join(sorted(set(found))), line.strip()[:120]))
+
+          if scanned_files == 0:
+              print(f"ui-hygiene FAIL: scanned 0 UI/JSON files across {raw_paths!r}", file=sys.stderr)
+              sys.exit(1)
+
+          if hits:
+              print(f"ui-hygiene FAIL: {len(hits)} line(s) contain banned emoji characters:", file=sys.stderr)
+              for rel, lineno, chars, snippet in hits[:40]:
+                  print(f"  {rel}:{lineno} [{chars}] {snippet}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"ui-hygiene PASS: scanned {scanned_files} UI/JSON file(s), 0 emoji characters.")
+          PY

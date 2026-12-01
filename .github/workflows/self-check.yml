@@ -1,6 +1,6 @@
 # Checks this repository: actionlint for syntax and expressions, zizmor for
-# security findings (injection, pinning, permissions), and links.yml run on
-# the docs as an end-to-end test of the reusable link check.
+# security findings (injection, pinning, permissions), plus end-to-end runs of
+# links.yml, ui-hygiene.yml, and static-site-ci.yml on repository docs/fixtures.
 
 name: self-check
 
@@ -48,5 +48,16 @@ jobs:
     # zizmor suggests `$/...`, which actionlint 1.7.12 rejects; keep `./...`.
     uses: ./.github/workflows/links.yml # zizmor: ignore[self-repository]
     with:
-      paths: "README.md docs/**/*.md"
+      paths: "README.md docs/**/*.md fixtures/self-check/index.html"
       offline: true
+
+  ui-hygiene:
+    uses: ./.github/workflows/ui-hygiene.yml # zizmor: ignore[self-repository]
+    with:
+      paths: "fixtures/self-check"
+
+  static-site:
+    uses: ./.github/workflows/static-site-ci.yml # zizmor: ignore[self-repository]
+    with:
+      site-dir: "fixtures/self-check"
+      check-scripts: "fixtures/self-check/check_fixture.py"
