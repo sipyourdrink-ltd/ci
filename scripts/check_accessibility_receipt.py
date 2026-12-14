@@ -175,7 +175,7 @@ def validate(receipt: object) -> tuple[list[str], dict]:
         require(isinstance(evidence, list), prefix + ".evidence must be an array")
         if isinstance(evidence, list):
             for item in evidence:
-                require(isinstance(item, dict) and nonempty(item.get("reference")) and exact_hash(item.get("sha256"), DIGEST), prefix + ".evidence needs a reference and SHA-256")
+                require(isinstance(item, dict) and known(item.get("reference")) and exact_hash(item.get("sha256"), DIGEST), prefix + ".evidence needs a reference and SHA-256")
         if result in ("pass", "fail"):
             exercised = True
             require(check.get("method") in rule["methods"].get(kind, []), prefix + ".method cannot establish this check")

@@ -162,6 +162,21 @@ class AccessibilityReceiptTests(unittest.TestCase):
         case(receipt, "browser_zoom")["measurements"] = {"deviceScaleFactor": 2}
         self.assert_invalid(receipt, "browser-menu 200%")
 
+    def test_missing_evidence_labels_cannot_support_passed_native_checks(self):
+        for reference in ("unknown", "not   tested", "unknown — unavailable", "not tested; no operator"):
+            with self.subTest(reference=reference):
+                receipt = record()
+                case(receipt, "voiceover")["evidence"][0]["reference"] = reference
+                exit_code, summary = self.cli(receipt, require_complete=True)
+                self.assertEqual(exit_code, 2)
+                self.assertEqual(summary["status"], "INVALID")
+                self.assertIn("evidence needs a reference", " ".join(summary["errors"]))
+        for reference in ("receipts/voiceover.txt", "https://example.org/receipts/voiceover.txt"):
+            with self.subTest(reference=reference):
+                receipt = record()
+                case(receipt, "voiceover")["evidence"][0]["reference"] = reference
+                self.assertEqual(self.cli(receipt, require_complete=True)[0], 0)
+
     def test_voiceover_requires_its_actual_method_and_environment(self):
         receipt = record()
         case(receipt, "voiceover")["method"] = "browser"

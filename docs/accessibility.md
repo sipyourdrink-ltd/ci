@@ -60,6 +60,8 @@ Copy [the unknown example](../fixtures/accessibility/receipt.example.json). It i
 - A `pass` or `fail` records an executed consumer check and therefore needs the observed SHA, artifact digest, time and environment. It cannot be attached only to an unserved source tree.
 - Use `record_type: observation` for actual observations. Keep `fixture` for examples and synthetic validator inputs. This label alone does not authenticate an observation.
 
+Release labels may remain null when a surface has no separate release version. Do not invent a version: the required full source SHA and artifact digest identify an executed candidate. Evidence references must identify the recorded observation; explicit missing-data labels, including a label followed by a reason, cannot support a passing or failing check. Relative paths and HTTP(S) references are accepted without being opened or authenticated.
+
 Keep raw private transcripts, user data and credentials out of public artifacts. Use sanitized fixtures and stable evidence references. A reference and digest are necessary record fields, not proof that a file has been independently examined.
 
 The checker reports **declared-case counts**, never a percentage of WCAG coverage. Full WCAG coverage stays `unknown`. It always reports `evidence_verified: false`; an independent reviewer must inspect the actual evidence. A mismatch between intended and observed source revisions remains explicit even if the old deployed version passes its checks.
