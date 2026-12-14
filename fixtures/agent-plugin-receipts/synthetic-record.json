@@ -1,0 +1,77 @@
+{
+  "receipt_version": 1,
+  "product": "example-catalog",
+  "surface": "local_mcp",
+  "kind": "fixture",
+  "result": "partial",
+  "source": {
+    "repository": "https://example.invalid/catalog",
+    "commit": null
+  },
+  "artifact": {
+    "format": "mcp_configuration",
+    "version": null,
+    "sha256": null
+  },
+  "client": {
+    "name": "Example assistant",
+    "version": null,
+    "runtime": "local",
+    "entitlement": null
+  },
+  "protocol": {
+    "transport": "stdio",
+    "era": null,
+    "version": null,
+    "server_version": null
+  },
+  "observed_at": null,
+  "checks": {
+    "package": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "access": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "install": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "discovery": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "workflow": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "recovery": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "uninstall": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    },
+    "source_to_runtime": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Synthetic example only; no client was launched."
+    }
+  },
+  "review": {
+    "author": null,
+    "reviewer": null,
+    "status": "unknown",
+    "evidence": null
+  }
+}
