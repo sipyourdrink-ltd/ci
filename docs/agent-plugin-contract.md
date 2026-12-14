@@ -138,6 +138,9 @@ reference, and `blocked`/`unknown`/`not_applicable` need a reason.
 client or a hosted client, with either a plugin or a direct MCP connection.
 A desktop client connecting to a remote server is still a `local_*` trial;
 an HTTPS URL does not prove that a cloud assistant can use it.
+Plugin surfaces require `artifact.format=agent_plugins_1.0.0` or
+`client_specific`. Direct MCP surfaces require `mcp_configuration`.
+A working direct connection does not prove that any plugin was installed.
 `protocol.era` describes the selected trial, so use `modern` or
 `legacy`, even when the client itself is dual-era. An entirely
 non-applicable package remains documented with a reason and cannot pass the

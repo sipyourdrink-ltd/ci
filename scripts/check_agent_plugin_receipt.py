@@ -115,6 +115,13 @@ def validate(document: object, *, require_complete: bool = False) -> list[str]:
             errors.append(f"{label} must be a non-empty string or null")
     if not _member(artifact.get("format"), FORMATS):
         errors.append("artifact.format is unsupported")
+    surface = root.get("surface")
+    artifact_format = artifact.get("format")
+    if _member(surface, SURFACES) and _member(artifact_format, FORMATS):
+        if surface.endswith("_plugin") and artifact_format == "mcp_configuration":
+            errors.append("plugin surfaces require a portable or client-specific package")
+        elif surface.endswith("_mcp") and artifact_format != "mcp_configuration":
+            errors.append("direct MCP surfaces require mcp_configuration")
     if client.get("runtime") is not None and not _member(
         client.get("runtime"), {"local", "hosted"}
     ):
@@ -216,7 +223,6 @@ def validate(document: object, *, require_complete: bool = False) -> list[str]:
         ):
             if not _known(value):
                 errors.append(f"complete gate requires known {label}")
-        surface = root.get("surface", "")
         runtime = client.get("runtime")
         if isinstance(surface, str) and _member(runtime, {"local", "hosted"}):
             if not surface.startswith(runtime + "_"):

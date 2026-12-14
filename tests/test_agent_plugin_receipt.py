@@ -99,6 +99,26 @@ class ClaimBoundaryTests(unittest.TestCase):
         claim["client"]["runtime"] = "local"
         self.assertTrue(checker.validate(claim))
 
+    def test_direct_mcp_configuration_does_not_prove_plugin_installation(self):
+        for surface, artifact_format in (
+            ("hosted_plugin", "mcp_configuration"),
+            ("local_plugin", "mcp_configuration"),
+            ("hosted_mcp", "agent_plugins_1.0.0"),
+            ("local_mcp", "client_specific"),
+        ):
+            with self.subTest(surface=surface, artifact_format=artifact_format):
+                claim = example_claim()
+                claim["surface"] = surface
+                claim["client"]["runtime"] = surface.split("_")[0]
+                claim["artifact"]["format"] = artifact_format
+                self.assertTrue(checker.validate(claim))
+        claim = example_claim()
+        claim["surface"] = "local_mcp"
+        claim["client"]["runtime"] = "local"
+        claim["artifact"]["format"] = "mcp_configuration"
+        claim["protocol"]["transport"] = "stdio"
+        self.assertEqual(checker.validate(claim, require_complete=True), [])
+
     def test_source_and_artifact_identity_must_be_full_digests(self):
         for container, field, value in (
             ("source", "commit", "abc1234"),
