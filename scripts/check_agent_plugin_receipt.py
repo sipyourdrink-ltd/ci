@@ -29,7 +29,8 @@ SURFACES = {"local_plugin", "hosted_plugin", "local_mcp", "hosted_mcp"}
 FORMATS = {"agent_plugins_1.0.0", "client_specific", "mcp_configuration"}
 TRANSPORTS = {"stdio", "streamable-http", "sse"}
 MISSING_LABEL = re.compile(
-    r"(?:unknown|unverified|unavailable|missing|pending|awaiting|none|n\s*/\s*a"
+    r"(?:unknown|unverified|unavailable|missing|pending|awaiting|none|null|tbd|todo|na|\?|n\s*/\s*a"
+    r"|неизвестно|не проверено|нет данных"
     r"|not[ _-]+(?:yet[ _-]+)?(?:tested|observed|verified|available|recorded|known|applicable))"
     r"(?=$|[\W_])"
 )

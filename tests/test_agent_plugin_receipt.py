@@ -84,6 +84,7 @@ class ClaimBoundaryTests(unittest.TestCase):
             "awaiting operator receipt", "missing (not recorded)", "not yet verified",
             "ＮＯＴ\u00a0\u2003ＴＥＳＴＥＤ", "ＵＮＫＮＯＷＮ (device unavailable)",
             "not\u200b observed", "not_tested", "n / a",
+            "null", "TBD", "TODO: fill after trial", "?", "NA", "неизвестно", "не проверено",
         )
         for container, field in (
             ("artifact", "version"), ("client", "version"),
