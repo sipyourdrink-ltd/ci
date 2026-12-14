@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "contract_version": "1.0",
+  "record_type": "fixture",
+  "subject": {
+    "repository": "example/product",
+    "kind": "web",
+    "surface": "demo",
+    "source_sha": null,
+    "version": null,
+    "journey": "Find an item, understand its evidence, save it, return to it and recover from an error."
+  },
+  "observed": {
+    "target": "unknown",
+    "source_sha": null,
+    "version": null,
+    "artifact_sha256": null,
+    "url": null,
+    "at": null
+  },
+  "environment": {
+    "os": null,
+    "os_version": null,
+    "browser": null,
+    "browser_version": null,
+    "locale": null,
+    "screen_reader": null,
+    "screen_reader_version": null,
+    "terminal": null
+  },
+  "checks": [
+    {
+      "id": "journey",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "keyboard",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "focus",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "semantics",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "contrast",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "reflow",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "browser_zoom",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "text_spacing",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "pointer_targets",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "reduced_motion",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "error_recovery",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "voiceover",
+      "result": "unknown",
+      "method": "none",
+      "reason": "No observation has been made.",
+      "evidence": []
+    },
+    {
+      "id": "plain_output",
+      "result": "not_applicable",
+      "method": "none",
+      "reason": "This record covers web content, not a CLI.",
+      "evidence": []
+    }
+  ]
+}
