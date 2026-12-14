@@ -11,6 +11,7 @@ import json
 import math
 import re
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -62,9 +63,11 @@ def known(value: object) -> bool:
     """Reject explicit missing-data labels; this does not verify authenticity."""
     if not nonempty(value):
         return False
-    normalized = " ".join(value.casefold().replace("_", " ").split())
+    normalized = " ".join(unicodedata.normalize("NFKC", value).casefold().replace("_", " ").split())
     return not any(
-        normalized == label or normalized.startswith((label + ":", label + " (", label + " -"))
+        normalized == label or (
+            normalized.startswith(label) and not normalized[len(label)].isalnum()
+        )
         for label in UNKNOWN_METADATA
     )
 

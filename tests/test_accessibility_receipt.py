@@ -178,7 +178,10 @@ class AccessibilityReceiptTests(unittest.TestCase):
 
     def test_placeholder_web_environment_cannot_report_ready_for_review(self):
         for field in ("browser", "browser_version", "os_version", "locale"):
-            for value in ("unknown", " UnVeRiFiEd ", "not   tested", "unknown (device unavailable)"):
+            for value in (
+                "unknown", " UnVeRiFiEd ", "not   tested", "unknown (device unavailable)",
+                "unknown — device unavailable", "not tested; device unavailable", "ｕｎｋｎｏｗｎ",
+            ):
                 with self.subTest(field=field, value=value):
                     receipt = record()
                     receipt["environment"][field] = value
