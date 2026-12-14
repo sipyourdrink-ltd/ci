@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "contract_version": "1.0",
+  "target": "WCAG 2.2 AA",
+  "claim_boundary": "Evidence for declared checks and journeys; not certification or complete WCAG coverage.",
+  "checks": [
+    {
+      "id": "journey",
+      "name": "Complete the declared user journey",
+      "kinds": [
+        "web",
+        "cli"
+      ],
+      "methods": {
+        "web": [
+          "browser-keyboard",
+          "screen-reader"
+        ],
+        "cli": [
+          "terminal",
+          "screen-reader"
+        ]
+      },
+      "allow_na": false,
+      "wcag": []
+    },
+    {
+      "id": "keyboard",
+      "name": "Operate controls and recover with the keyboard",
+      "kinds": [
+        "web",
+        "cli"
+      ],
+      "methods": {
+        "web": [
+          "browser-keyboard",
+          "screen-reader"
+        ],
+        "cli": [
+          "terminal",
+          "screen-reader"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "2.1.1",
+        "2.1.2",
+        "2.4.3"
+      ]
+    },
+    {
+      "id": "focus",
+      "name": "Visible, unobscured focus and sensible restoration",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "browser-keyboard"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "2.4.7",
+        "2.4.11"
+      ]
+    },
+    {
+      "id": "semantics",
+      "name": "Names, roles, language, values and status announcements",
+      "kinds": [
+        "web",
+        "cli"
+      ],
+      "methods": {
+        "web": [
+          "browser",
+          "screen-reader"
+        ],
+        "cli": [
+          "terminal",
+          "screen-reader"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "1.3.1",
+        "3.1.1",
+        "3.1.2",
+        "4.1.2",
+        "4.1.3"
+      ]
+    },
+    {
+      "id": "contrast",
+      "name": "Rendered text, controls and states have sufficient contrast",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "browser"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "1.4.1",
+        "1.4.3",
+        "1.4.11"
+      ]
+    },
+    {
+      "id": "reflow",
+      "name": "Usable vertical content at 320 CSS pixels",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "viewport-emulation",
+          "browser-menu"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "1.4.10"
+      ]
+    },
+    {
+      "id": "browser_zoom",
+      "name": "The journey at actual browser-menu 200% zoom",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "browser-menu"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "1.4.4"
+      ]
+    },
+    {
+      "id": "text_spacing",
+      "name": "No lost content under text-spacing overrides",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "browser"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "1.4.12"
+      ]
+    },
+    {
+      "id": "pointer_targets",
+      "name": "Operable pointer targets and alternatives to dragging",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "browser"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "2.5.7",
+        "2.5.8"
+      ]
+    },
+    {
+      "id": "reduced_motion",
+      "name": "Honor reduced-motion preferences",
+      "kinds": [
+        "web"
+      ],
+      "methods": {
+        "web": [
+          "browser"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [
+        "2.2.2"
+      ],
+      "additional_guidance": [
+        "2.3.3 is AAA; reduced motion is also an explicit product requirement."
+      ]
+    },
+    {
+      "id": "error_recovery",
+      "name": "Recover from an error without losing the user's input",
+      "kinds": [
+        "web",
+        "cli"
+      ],
+      "methods": {
+        "web": [
+          "browser-keyboard",
+          "screen-reader"
+        ],
+        "cli": [
+          "terminal",
+          "screen-reader"
+        ]
+      },
+      "allow_na": true,
+      "wcag": [
+        "3.3.1",
+        "3.3.3"
+      ]
+    },
+    {
+      "id": "voiceover",
+      "name": "Complete the journey with actual VoiceOver",
+      "kinds": [
+        "web",
+        "cli"
+      ],
+      "methods": {
+        "web": [
+          "screen-reader"
+        ],
+        "cli": [
+          "screen-reader"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [],
+      "additional_guidance": [
+        "A DOM accessibility snapshot or browser emulation is not a VoiceOver observation."
+      ]
+    },
+    {
+      "id": "plain_output",
+      "name": "Readable CLI output without color or cursor animation",
+      "kinds": [
+        "cli"
+      ],
+      "methods": {
+        "cli": [
+          "terminal"
+        ]
+      },
+      "allow_na": false,
+      "wcag": [],
+      "additional_guidance": [
+        "WCAG web conformance is not claimed for a terminal transcript."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "receipt_version": 1,
+  "product": "example-catalog",
+  "surface": "hosted_plugin",
+  "kind": "documentation",
+  "result": "partial",
+  "source": {
+    "repository": "https://example.invalid/catalog",
+    "commit": null
+  },
+  "artifact": {
+    "format": "agent_plugins_1.0.0",
+    "version": null,
+    "sha256": null
+  },
+  "client": {
+    "name": "Example assistant",
+    "version": null,
+    "runtime": "hosted",
+    "entitlement": null
+  },
+  "protocol": {
+    "transport": "streamable-http",
+    "era": null,
+    "version": null,
+    "server_version": null
+  },
+  "observed_at": null,
+  "checks": {
+    "package": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "access": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "install": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "discovery": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "workflow": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "recovery": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "uninstall": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    },
+    "source_to_runtime": {
+      "status": "unknown",
+      "evidence": null,
+      "reason": "Documentation has been collected; this check has not run."
+    }
+  },
+  "review": {
+    "author": null,
+    "reviewer": null,
+    "status": "unknown",
+    "evidence": null
+  }
+}

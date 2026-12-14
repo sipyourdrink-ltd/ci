@@ -8,7 +8,18 @@ Shared GitHub Actions workflows for `sipyourdrink-ltd` repositories. A repositor
 | [`static-site-ci.yml`](.github/workflows/static-site-ci.yml) | Static HTML/JSON validation (`<title>` presence, strict finite JSON parsing), zero-emoji UI hygiene, and repo-defined Python check scripts (e.g. `tools/check_i18n.py`) for zero-Node sites |
 | [`ui-hygiene.yml`](.github/workflows/ui-hygiene.yml) | Enforces the studio-wide zero-emoji policy across UI source and JSON paths and validates strict JSON syntax (e.g. `shared-legal.json`, `phosphor.json`, `design.lock.json`) |
 | [`links.yml`](.github/workflows/links.yml) | [lychee](https://github.com/lycheeverse/lychee) link check for Markdown/HTML, optionally offline |
-| [`self-check.yml`](.github/workflows/self-check.yml) | actionlint and zizmor on this repository's own workflows, plus end-to-end runs of `links.yml`, `ui-hygiene.yml`, and `static-site-ci.yml` |
+| [`self-check.yml`](.github/workflows/self-check.yml) | Evidence-validator regression tests, actionlint and zizmor on this repository's own workflows, plus end-to-end runs of `links.yml`, `ui-hygiene.yml`, and `static-site-ci.yml` |
+
+## User journey evidence
+
+These small, dependency-free checks help a product report what was actually tested:
+
+- [Agent Plugins and MCP](docs/agent-plugin-contract.md): package validation, installation, a useful call in the named client, recovery and removal. Keep documented support, protocol test harnesses and actual assistant trials separate.
+- [Accessibility](docs/accessibility.md): keyboard, focus, contrast, reflow, reduced motion, real browser zoom and VoiceOver. Record the exact source and the version actually served.
+
+The validators check a receipt's structure and consistency. They do not run a browser, install a plugin, verify an external evidence link or certify a product. Honest unknown and not-applicable results remain visible. Product owners retain their own journey tests and deployment process.
+
+Use the files from a checkout pinned to a release commit. The contracts and checks are public and self-contained; no private design repository, credentials, overlay or hosted service is required. See the linked contracts for commands and required evidence.
 
 ## Use
 
