@@ -21,6 +21,12 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^[0-9a-f]{64}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 TARGETS = ("source_only", "local", "preview", "production", "unknown")
+MAX_JSON_BYTES = 1024 * 1024
+UNKNOWN_METADATA = (
+    "unknown", "unverified", "not tested", "not observed", "unavailable",
+    "not available", "not known", "pending", "tbd", "todo", "n/a", "na",
+    "none", "null", "?", "неизвестно", "не проверено", "нет данных",
+)
 
 
 def reject_constant(_value: str) -> None:
@@ -37,8 +43,12 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict:
 
 
 def read_json(path: Path) -> object:
+    with path.open("rb") as stream:
+        content = stream.read(MAX_JSON_BYTES + 1)
+    if len(content) > MAX_JSON_BYTES:
+        raise ValueError("JSON exceeds size limit")
     return json.loads(
-        path.read_text(encoding="utf-8"),
+        content.decode("utf-8"),
         object_pairs_hook=unique_object,
         parse_constant=reject_constant,
     )
@@ -46,6 +56,17 @@ def read_json(path: Path) -> object:
 
 def nonempty(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def known(value: object) -> bool:
+    """Reject explicit missing-data labels; this does not verify authenticity."""
+    if not nonempty(value):
+        return False
+    normalized = " ".join(value.casefold().replace("_", " ").split())
+    return not any(
+        normalized == label or normalized.startswith((label + ":", label + " (", label + " -"))
+        for label in UNKNOWN_METADATA
+    )
 
 
 def exact_hash(value: object, pattern: re.Pattern) -> bool:
@@ -165,20 +186,21 @@ def validate(receipt: object) -> tuple[list[str], dict]:
             require(check.get("method") == "none", prefix + ".method must be none for unknown/blocked")
             require(nonempty(check.get("reason")), prefix + ".reason must identify the missing observation or blocker")
 
-        if result == "pass":
+        if result in ("pass", "fail"):
             method = check.get("method")
             if method in ("browser", "browser-keyboard", "viewport-emulation", "browser-menu"):
-                require(nonempty(environment.get("browser")) and nonempty(environment.get("browser_version")), prefix + " requires the actual browser and version")
+                require(known(environment.get("browser")) and known(environment.get("browser_version")), prefix + " requires the actual browser and version")
             if method == "terminal":
-                require(nonempty(environment.get("terminal")), prefix + " requires the actual terminal/runtime")
+                require(known(environment.get("terminal")), prefix + " requires the actual terminal/runtime")
             if method == "screen-reader":
                 require(environment.get("screen_reader") == "VoiceOver", prefix + " requires actual VoiceOver")
-                require(nonempty(environment.get("screen_reader_version")), prefix + " requires the VoiceOver/OS-bundled version")
+                require(known(environment.get("screen_reader_version")), prefix + " requires the VoiceOver/OS-bundled version")
                 require(environment.get("os") in ("macOS", "iOS", "iPadOS"), prefix + " requires the actual Apple OS")
                 if kind == "web":
-                    require(nonempty(environment.get("browser")) and nonempty(environment.get("browser_version")), prefix + " requires the actual browser and version")
+                    require(known(environment.get("browser")) and known(environment.get("browser_version")), prefix + " requires the actual browser and version")
                 else:
-                    require(nonempty(environment.get("terminal")), prefix + " requires the actual terminal/runtime")
+                    require(known(environment.get("terminal")), prefix + " requires the actual terminal/runtime")
+        if result == "pass":
             measurements = check.get("measurements", {})
             if not isinstance(measurements, dict):
                 errors.append(prefix + ".measurements must be an object")
@@ -196,8 +218,8 @@ def validate(receipt: object) -> tuple[list[str], dict]:
         require(exact_hash(observed.get("artifact_sha256"), DIGEST), "observed.artifact_sha256 is required for executed checks")
         require(timestamp(observed.get("at")), "observed.at is required for executed checks")
         require(observed.get("target") in ("local", "preview", "production"), "executed checks need a consumer target, not source_only")
-        require(nonempty(environment.get("os")) and nonempty(environment.get("os_version")), "actual OS and version are required for executed checks")
-        require(nonempty(environment.get("locale")), "actual locale is required for executed checks")
+        require(known(environment.get("os")) and known(environment.get("os_version")), "actual OS and version are required for executed checks")
+        require(known(environment.get("locale")), "actual locale is required for executed checks")
         if kind == "web":
             require(nonempty(observed.get("url")), "web observations require the tested URL")
     if not errors:
@@ -215,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         receipt = read_json(args.receipt)
         errors, summary = validate(receipt)
-    except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError, RecursionError) as exc:
         print(json.dumps({"status": "INVALID", "error": type(exc).__name__ + ": invalid or unreadable receipt/contract"}))
         return 2
     print(json.dumps({**summary, "errors": errors}, sort_keys=True))

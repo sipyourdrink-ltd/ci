@@ -54,7 +54,7 @@ Copy [the unknown example](../fixtures/accessibility/receipt.example.json). It i
 
 - `subject` names the repository, surface, kind (`web` or `cli`), intended source SHA/version and exact journey.
 - `observed` names what was actually tested: target (`local`, `preview`, `production`, `source_only` or `unknown`), source SHA/version, artifact SHA-256, tested URL and timezone-qualified timestamp.
-- `environment` records the actual OS/build, browser or terminal, locale and assistive technology. Leave unavailable facts null.
+- `environment` records the actual OS/build, browser or terminal, locale and assistive technology. Leave unavailable facts null and the affected checks unknown/blocked. Executed checks reject explicit missing-data labels such as `unknown`, `unverified` or `not tested` as runtime metadata.
 - Each `checks` row has a stable ID, result, method, reason and evidence references with SHA-256 digests. For a passing reflow case include `measurements.viewport_width_css_px`; for browser zoom include `measurements.zoom_percent: 200`.
 - Results are `pass`, `fail`, `unknown`, `blocked` or `not_applicable`. Unknown/blocked records use method `none` and explain the missing observation. N/A is allowed only by the contract and needs a reason; an applicable error-recovery exception also needs evidence.
 - A `pass` or `fail` records an executed consumer check and therefore needs the observed SHA, artifact digest, time and environment. It cannot be attached only to an unserved source tree.
@@ -81,7 +81,7 @@ For an adopted product acceptance gate:
 python3 scripts/check_accessibility_receipt.py path/to/observed-receipt.json --require-complete
 ```
 
-Exit 0 means all applicable rows claim success with the required record fields, matching revisions, and a non-fixture record: **`READY_FOR_REVIEW`**. Exit 1 means the record is valid but incomplete, failed, mismatched or only a fixture. Exit 2 means invalid/unreadable JSON or contract data. Neither mode certifies a product or replaces review.
+Exit 0 means all applicable rows claim success with the required record fields, matching revisions, and a non-fixture record: **`READY_FOR_REVIEW`**. Exit 1 means the record is valid but incomplete, failed, mismatched or only a fixture. Exit 2 means invalid/unreadable JSON or contract data. JSON input is limited to 1 MiB; oversized or excessively nested input returns a sanitized error without echoing its contents. Neither mode certifies a product or replaces review.
 
 Consumers may vendor this checker and `contracts/accessibility-v1.json` together at a reviewed, released commit. Preserve their relative layout (`scripts/` or `tools/` alongside `contracts/`) and record both digests. No private repository fetch, hosted service, credentials or package publication is needed.
 

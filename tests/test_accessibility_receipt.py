@@ -176,6 +176,46 @@ class AccessibilityReceiptTests(unittest.TestCase):
                 receipt["environment"][field] = value
                 self.assert_invalid(receipt, expected)
 
+    def test_placeholder_web_environment_cannot_report_ready_for_review(self):
+        for field in ("browser", "browser_version", "os_version", "locale"):
+            for value in ("unknown", " UnVeRiFiEd ", "not   tested", "unknown (device unavailable)"):
+                with self.subTest(field=field, value=value):
+                    receipt = record()
+                    receipt["environment"][field] = value
+                    exit_code, summary = self.cli(receipt, require_complete=True)
+                    self.assertEqual(exit_code, 2)
+                    self.assertEqual(summary["status"], "INVALID")
+
+    def test_placeholder_voiceover_and_cli_environment_are_not_observations(self):
+        for kind in ("web", "cli"):
+            for field in ("screen_reader_version", *(('terminal',) if kind == "cli" else ())):
+                for value in ("unknown", "unverified", "not tested", "N/A"):
+                    with self.subTest(kind=kind, field=field, value=value):
+                        receipt = record(kind)
+                        receipt["environment"][field] = value
+                        exit_code, summary = self.cli(receipt, require_complete=True)
+                        self.assertEqual(exit_code, 2)
+                        self.assertEqual(summary["status"], "INVALID")
+
+    def test_failed_execution_still_requires_known_runtime_metadata(self):
+        receipt = record("cli")
+        for row in receipt["checks"]:
+            if row["result"] == "pass":
+                row["result"] = "fail"
+        receipt["environment"]["terminal"] = "not tested"
+        self.assert_invalid(receipt, "actual terminal/runtime")
+        receipt = record()
+        receipt["environment"]["os"] = "unknown"
+        self.assert_invalid(receipt, "actual OS and version")
+
+    def test_honest_unknown_metadata_remains_valid_when_checks_are_unexecuted(self):
+        receipt = checker.read_json(EXAMPLE)
+        receipt["environment"] = {field: "unknown" for field in receipt["environment"]}
+        errors, summary = checker.validate(receipt)
+        self.assertEqual(errors, [])
+        self.assertEqual(summary["status"], "INCOMPLETE")
+        self.assertEqual(self.cli(receipt, require_complete=True)[0], 1)
+
     def test_reflow_records_a_real_css_width(self):
         for width in (640, 0, True, None):
             with self.subTest(width=width):
@@ -242,6 +282,25 @@ class AccessibilityReceiptTests(unittest.TestCase):
                     path.write_text(content, encoding="utf-8")
                     with self.assertRaises(ValueError):
                         checker.read_json(path)
+
+    def test_oversized_and_deep_json_return_sanitized_invalid_without_traceback(self):
+        marker = "PRIVATE_INPUT_MUST_NOT_BE_ECHOED"
+        contents = (
+            json.dumps({"private": marker, "padding": "x" * checker.MAX_JSON_BYTES}),
+            "[" * 2000 + json.dumps(marker) + "]" * 2000,
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "receipt.json"
+            for content in contents:
+                with self.subTest(size=len(content)):
+                    path.write_text(content, encoding="utf-8")
+                    output, errors = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                        exit_code = checker.main([str(path), "--require-complete"])
+                    self.assertEqual(exit_code, 2)
+                    self.assertEqual(json.loads(output.getvalue())["status"], "INVALID")
+                    self.assertNotIn(marker, output.getvalue())
+                    self.assertEqual(errors.getvalue(), "")
 
 
 if __name__ == "__main__":
