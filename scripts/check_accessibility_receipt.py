@@ -74,7 +74,9 @@ def exact_hash(value: object, pattern: re.Pattern) -> bool:
 
 
 def number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    # JSON integers are finite without conversion to a machine float. The
+    # measurement's range check below rejects large values without overflow.
+    return type(value) is int or (isinstance(value, float) and math.isfinite(value))
 
 
 def timestamp(value: object) -> bool:

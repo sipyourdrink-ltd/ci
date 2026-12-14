@@ -235,6 +235,19 @@ class AccessibilityReceiptTests(unittest.TestCase):
         case(receipt, "plain_output")["method"] = "browser"
         self.assert_invalid(receipt, "method cannot establish")
 
+    def test_large_json_integer_is_an_invalid_measurement_without_traceback(self):
+        for width in (10 ** 400, -(10 ** 400)):
+            with self.subTest(negative=width < 0):
+                receipt = record()
+                case(receipt, "reflow")["measurements"] = {"viewport_width_css_px": width}
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    exit_code, summary = self.cli(receipt, require_complete=True)
+                self.assertEqual(exit_code, 2)
+                self.assertEqual(summary["status"], "INVALID")
+                self.assertEqual(stderr.getvalue(), "")
+                self.assertIn("at most 320 CSS pixels", " ".join(summary["errors"]))
+
     def test_fail_and_blocked_results_stay_open(self):
         for result in ("fail", "blocked"):
             with self.subTest(result=result):
