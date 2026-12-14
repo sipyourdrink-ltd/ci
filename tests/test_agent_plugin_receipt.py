@@ -77,6 +77,64 @@ class ClaimBoundaryTests(unittest.TestCase):
                 claim[container][field] = "unknown"
                 self.assertTrue(checker.validate(claim))
 
+    def test_complete_metadata_rejects_explicit_missing_labels_and_reasons(self):
+        labels = (
+            "not   tested", "unknown (device unavailable)", "not observed",
+            "pending", "pending: operator receipt", "unavailable — device offline",
+            "awaiting operator receipt", "missing (not recorded)", "not yet verified",
+            "ＮＯＴ\u00a0\u2003ＴＥＳＴＥＤ", "ＵＮＫＮＯＷＮ (device unavailable)",
+            "not\u200b observed", "not_tested", "n / a",
+        )
+        for container, field in (
+            ("artifact", "version"), ("client", "version"),
+            ("client", "entitlement"), ("protocol", "server_version"),
+        ):
+            for label in labels:
+                with self.subTest(field=f"{container}.{field}", label=label):
+                    claim = example_claim()
+                    claim[container][field] = label
+                    self.assertIn(
+                        f"complete gate requires known {container}.{field}",
+                        checker.validate(claim, require_complete=True),
+                    )
+
+    def test_observed_versions_and_entitlement_survive_missing_label_detection(self):
+        claim = example_claim()
+        claim["artifact"]["version"] = "v2.0.0-rc.1"
+        claim["client"]["version"] = "2026.12.14 (build 42)"
+        claim["protocol"]["server_version"] = "4.0.4+build.5"
+        claim["client"]["entitlement"] = "Existing Team subscription; operator access confirmed"
+        claim["checks"]["recovery"]["evidence"] = "receipts/pending-response-recovery.json"
+        claim["review"]["reviewer"] = "Nonebot"
+        self.assertEqual(checker.validate(claim, require_complete=True), [])
+
+    def test_honest_partial_unknown_metadata_remains_valid_bookkeeping(self):
+        receipt = checker.read_receipt(FIXTURE)
+        receipt["client"].update(
+            version="unknown (device unavailable)", entitlement="pending: access review"
+        )
+        receipt["artifact"]["version"] = "not   tested"
+        receipt["protocol"]["server_version"] = "not observed"
+        self.assertEqual(checker.validate(receipt), [])
+        self.assertTrue(checker.validate(receipt, require_complete=True))
+
+    def test_operator_and_reviewer_references_cannot_be_pending_labels(self):
+        labels = ("not   observed", "pending (operator receipt)", "ＵＮＫＮＯＷＮ")
+        for label in labels:
+            with self.subTest(operator_evidence=label):
+                claim = example_claim()
+                claim["checks"]["source_to_runtime"]["evidence"] = label
+                self.assertIn(
+                    "checks.source_to_runtime needs evidence for pass", checker.validate(claim)
+                )
+            for field in ("author", "reviewer", "evidence"):
+                with self.subTest(review_field=field, label=label):
+                    claim = example_claim()
+                    claim["review"][field] = label
+                    self.assertIn(
+                        "accepted review needs author, reviewer and evidence", checker.validate(claim)
+                    )
+
     def test_passed_check_requires_real_reference_not_placeholder(self):
         for evidence in (None, "", "unknown", "not tested"):
             with self.subTest(evidence=evidence):
@@ -88,6 +146,13 @@ class ClaimBoundaryTests(unittest.TestCase):
         claim = example_claim()
         claim["review"]["reviewer"] = "  EXAMPLE AUTHOR  "
         self.assertTrue(checker.validate(claim))
+
+    def test_self_review_is_rejected_after_unicode_and_space_normalization(self):
+        claim = example_claim()
+        claim["review"]["reviewer"] = "ＥＸＡＭＰＬＥ\u00a0  ＡＵＴＨＯＲ\u200b"
+        self.assertIn(
+            "accepted review must be independent of the author", checker.validate(claim)
+        )
 
     def test_review_still_needed_when_every_check_claims_pass(self):
         claim = example_claim()

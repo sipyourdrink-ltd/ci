@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -27,7 +28,11 @@ RESULTS = {"verified", "partial", "blocked", "not_applicable"}
 SURFACES = {"local_plugin", "hosted_plugin", "local_mcp", "hosted_mcp"}
 FORMATS = {"agent_plugins_1.0.0", "client_specific", "mcp_configuration"}
 TRANSPORTS = {"stdio", "streamable-http", "sse"}
-UNKNOWN = {"unknown", "unverified", "not tested", "not_tested", "n/a", "none"}
+MISSING_LABEL = re.compile(
+    r"(?:unknown|unverified|unavailable|missing|pending|awaiting|none|n\s*/\s*a"
+    r"|not[ _-]+(?:yet[ _-]+)?(?:tested|observed|verified|available|recorded|known|applicable))"
+    r"(?=$|[\W_])"
+)
 FIELDS = {
     "receipt_version", "product", "surface", "kind", "result", "source",
     "artifact", "client", "protocol", "observed_at", "checks", "review",
@@ -38,8 +43,17 @@ def _nonempty(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _text_key(value: str) -> str:
+    text = unicodedata.normalize("NFKC", value).casefold()
+    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+    return " ".join(text.split())
+
+
 def _known(value: object) -> bool:
-    return _nonempty(value) and value.strip().lower() not in UNKNOWN
+    if not isinstance(value, str):
+        return False
+    normalized = _text_key(value)
+    return bool(normalized) and MISSING_LABEL.match(normalized) is None
 
 
 def _member(value: object, choices: set[str]) -> bool:
@@ -191,7 +205,7 @@ def validate(document: object, *, require_complete: bool = False) -> list[str]:
     if review.get("status") == "accepted":
         if not all(_known(review.get(k)) for k in ("author", "reviewer", "evidence")):
             errors.append("accepted review needs author, reviewer and evidence")
-        elif review["author"].strip().casefold() == review["reviewer"].strip().casefold():
+        elif _text_key(review["author"]) == _text_key(review["reviewer"]):
             errors.append("accepted review must be independent of the author")
 
     complete = require_complete or root.get("result") == "verified"

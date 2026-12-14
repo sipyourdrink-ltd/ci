@@ -126,6 +126,11 @@ known versions/digests, and a distinct reviewer with evidence. It rejects
 documented, simulated, blocked, and protocol-harness results. No network,
 subprocess, model, or package code is invoked.
 
+Explicit missing or pending labels, including labels with reasons, remain
+unknown after Unicode and whitespace normalization. The same rule applies
+to check and review evidence references. Honest partial records remain valid
+bookkeeping; they cannot satisfy the completion gate.
+
 The checker cannot authenticate a transcript or detect an invented reviewer.
 An independent reviewer must inspect the referenced source, installed copy,
 tool result, and cleanup evidence. Tests of this checker are not tests of an
