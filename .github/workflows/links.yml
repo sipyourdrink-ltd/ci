@@ -48,14 +48,10 @@ jobs:
           PATHS: ${{ inputs.paths }}
           OFFLINE: ${{ inputs.offline }}
           ROOT_DIR: ${{ inputs.root-dir }}
-        # lychee-action runs `eval lychee ... ${ARGS}` with ${ARGS} unquoted, so
-        # bash applies pathname expansion to ARGS and then evaluates the result.
-        # A glob in ARGS would expand to repository file names, and a crafted
-        # file name would run as shell code. Paths and globs therefore go into
-        # a file that lychee reads itself (--files-from). Runner paths and
-        # root-dir must match [A-Za-z0-9._/-]; the last check below keeps ARGS
-        # to those characters plus space and comma, so nothing in it can glob
-        # or run.
+        # Keep caller paths and globs as data in --files-from. Runner paths
+        # and root-dir stay within [A-Za-z0-9._/-]; the generated options use
+        # only those characters plus spaces and commas. The check step passes
+        # them as an array, without shell evaluation or pathname expansion.
         shell: bash
         run: |
           set -euo pipefail
@@ -99,8 +95,63 @@ jobs:
           printf 'value=%s\n' "$args" >> "$GITHUB_OUTPUT"
 
       - name: Check links
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          args: ${{ steps.args.outputs.value }}
-          fail: true
-          jobSummary: true
+        env:
+          ARGS: ${{ steps.args.outputs.value }}
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -s)" in
+            Linux) ;;
+            *) echo "lychee requires a Linux runner" >&2; exit 1 ;;
+          esac
+          # SHA-256 values from the official lychee-v0.24.2 release assets.
+          # Verify both archives before deliberately updating this version.
+          lychee_version="0.24.2"
+          case "$(uname -m)" in
+            x86_64)
+              lychee_package="lychee-x86_64-unknown-linux-gnu"
+              expected_sha256="1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a"
+              ;;
+            aarch64|arm64)
+              lychee_package="lychee-aarch64-unknown-linux-gnu"
+              expected_sha256="91a7bd65685da41b90ccb9bc867a3d649a7818042dae04ff405e55a25bddee4c"
+              ;;
+            *) echo "unsupported Linux architecture for lychee" >&2; exit 1 ;;
+          esac
+          lychee_dir="$(mktemp -d "$RUNNER_TEMP/lychee.XXXXXX")"
+          trap 'rm -rf -- "$lychee_dir"' EXIT
+          archive="$lychee_dir/$lychee_package.tar.gz"
+          curl --disable --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' --retry 2 \
+            --connect-timeout 15 --max-time 120 --output "$archive" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v$lychee_version/$lychee_package.tar.gz"
+          if ! printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --status; then
+            echo "lychee archive checksum did not match the pinned release" >&2
+            exit 1
+          fi
+          tar --extract --gzip --file "$archive" --directory "$lychee_dir" "$lychee_package/lychee"
+
+          # ARGS was allowlisted above. Split options without eval or globbing.
+          IFS=' ' read -r -a lychee_args <<< "$ARGS"
+          report="$lychee_dir/out.md"
+          exit_code=0
+          "$lychee_dir/$lychee_package/lychee" --mode task --format markdown \
+            --output "$report" "${lychee_args[@]}" || exit_code=$?
+          report_failed=false
+          if [ ! -s "$report" ]; then
+            printf 'No link-check report was produced; inspect the job log.\n' > "$report"
+            report_failed=true
+          elif grep -Eq 'Total[[:space:]]+\|[[:space:]]+0([[:space:]]|\|)' "$report"; then
+            printf '\nNo links were found. Check the paths configuration.\n' >> "$report"
+            report_failed=true
+          fi
+          mkdir -p lychee
+          cp "$report" lychee/out.md
+          printf '\n[Full GitHub Actions output](%s/%s/actions/runs/%s)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> lychee/out.md
+          cat "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          printf 'exit_code=%s\n' "$exit_code" >> "$GITHUB_OUTPUT"
+          if [ "$report_failed" = true ]; then exit 1; fi
+          exit "$exit_code"
